@@ -93,7 +93,8 @@ body{padding:4px 18px 28px}
 .entry:last-child{border-bottom:0}
 .head{margin-bottom:10px}
 .term{font-size:1.9em;font-weight:600;margin:0;letter-spacing:.01em;line-height:1.35}
-.term rt{font-size:.42em;color:var(--muted);font-weight:500}
+.term ruby{ruby-align:center}
+.term rt{font-size:.42em;color:var(--muted);font-weight:500;letter-spacing:0;ruby-align:center}
 .reading{color:var(--muted);font-size:1.05em;margin-top:2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:2px 10px;font-size:.78em;color:var(--muted)}

@@ -33,6 +33,8 @@ android {
             ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
         release {
+            // Signed with the debug key unless a real keystore is configured, so the APK installs on the owner's phone.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             manifestPlaceholders["appLabel"] = "Mugi Reader"
@@ -52,7 +54,7 @@ android {
         }
     }
     // The JNI class de.manhhao.hoshi.HoshiDicts must keep its package, so its source is used in place.
-    sourceSets["main"].java.directories.add(
+    sourceSets["main"].kotlin.directories.add(
         rootProject.file("third_party/hoshidicts-kotlin-bridge/app/src/main/java").absolutePath
     )
     sourceSets["androidTest"].assets.directories.add(rootProject.file("tools/fixtures/out").absolutePath)
