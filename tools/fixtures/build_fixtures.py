@@ -58,6 +58,19 @@ JA_CUES = [(2, 4, "今日は学校に行く"), (6, 8, "ご飯を食べた"), (10
 ZH_CUES = [(2, 4, "我们走吧"), (6, 8, "我们吃饭"), (10, 12, "学校很大")]
 EN_CUES = [(2, 4, "Let's go"), (6, 8, "We eat"), (10, 12, "The school is big")]
 
+ASS_HEADER = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 640
+PlayResY: 360
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
 def srt(cues):
     def t(s): return f"00:00:{s:02d},000"
     return "".join(f"{i}\n{t(a)} --> {t(b)}\n{text}\n\n" for i, (a, b, text) in enumerate(cues, 1))
@@ -75,6 +88,19 @@ def video():
                     "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "24",
                     "-c:a", "aac", "-c:s", "srt", "-metadata:s:s:0", "language=jpn",
                     "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", mkv], check=True)
+    # Second file: an ASS track (Chinese, with override tags) and an SRT track, to test multi-track reading.
+    ass = os.path.join(OUT, "multi.zh.ass")
+    open(ass, "w", encoding="utf-8").write(ASS_HEADER + "".join(
+        f"Dialogue: 0,0:00:{a:02d}.00,0:00:{b:02d}.50,Default,,0,0,0,,{{\\an8}}{text}\\N第二行\n" for a, b, text in ZH_CUES))
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
+                    "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24:duration=14",
+                    "-i", ass, "-i", ja, "-map", "0:v", "-map", "1:s", "-map", "2:s",
+                    "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                    "-c:s:0", "ass", "-c:s:1", "srt",
+                    "-metadata:s:s:0", "language=chi", "-metadata:s:s:0", "title=简体",
+                    "-metadata:s:s:1", "language=jpn",
+                    "-fflags", "+bitexact", "-flags:v", "+bitexact", os.path.join(OUT, "multi.mkv")], check=True)
+    os.remove(ass)
     os.remove(ja)
 
 if __name__ == "__main__":
