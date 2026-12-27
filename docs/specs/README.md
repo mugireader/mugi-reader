@@ -20,6 +20,6 @@ Each feature lives in `docs/specs/NNN-short-name/` and moves through three files
 
 | # | Feature | Status |
 | --- | --- | --- |
-| 001 | [Player with subtitle scanning and cue navigation](001-player-and-scanning/requirements.md) | grill done except the open questions listed in requirements; requirements: draft |
+| 001 | [Player with subtitle scanning and cue navigation](001-player-and-scanning/requirements.md) | requirements, [design](001-player-and-scanning/design.md) and [plan](001-player-and-scanning/plan.md) approved by delegation 2026-12-27; built. Open: FR-11 (C), FR-12 (S), NFR-01 and NFR-02 on the owner's phone. |
 
 Dropped or deferred items are recorded with a date in the changelog of the spec that owns them.
