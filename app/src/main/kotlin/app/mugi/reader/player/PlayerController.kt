@@ -184,6 +184,8 @@ class PlayerController(
 
     fun selectSub(id: Int) {
         if (id <= 0) MPVLib.setPropertyString("sid", "no") else MPVLib.setPropertyInt("sid", id)
+        // Embedded tracks only decode packets mpv reads after the switch; re-read the current spot so the line shows while paused.
+        if (loaded) MPVLib.command("seek", "0", "relative+exact")
         val t = _state.value.tracks.firstOrNull { it.id == id && it.type == "sub" }
         val profile = LanguageResolver.resolve(_state.value.profileOverride, t?.lang, lastProfile())
         onProfileUsed(profile)
@@ -192,6 +194,7 @@ class PlayerController(
 
     fun selectSecondary(id: Int) {
         if (id <= 0) MPVLib.setPropertyString("secondary-sid", "no") else MPVLib.setPropertyInt("secondary-sid", id)
+        if (loaded) MPVLib.command("seek", "0", "relative+exact")
     }
 
     fun selectAudio(id: Int) = MPVLib.setPropertyInt("aid", id)

@@ -85,13 +85,30 @@ class PlayerFlowTest {
     }
 
     /** Taps character [index] of the [chars]-long centered cue line. CJK glyphs are equal width. */
-    private fun tapCueChar(index: Int, chars: Int) {
+    private fun tapCueChar(index: Int, chars: Int, lines: Int = 1) {
         val bounds = compose.onNodeWithTag("cue", useUnmergedTree = true).getBoundsInRoot()
         val w = (bounds.right - bounds.left).value
         val x = bounds.left.value + w * (index + 0.5f) / chars
-        val y = (bounds.top.value + bounds.bottom.value) / 2
+        val y = bounds.top.value + (bounds.bottom.value - bounds.top.value) / lines / 2
         val density = ctx.resources.displayMetrics.density
         compose.onNodeWithTag("gesture-layer").performTouchInput { click(Offset(x * density, y * density)) }
+    }
+
+    /** multi.mkv: embedded ASS (chi, 简体) and SRT (jpn) tracks, cues at 2-4.5, 6-8.5, 10-12.5 s. */
+    @Test fun fr03_fr08_switching_to_an_embedded_ass_track_while_paused_shows_its_line() {
+        assets.open("multi.mkv").use { i -> File(media, "multi.mkv").outputStream().use { i.copyTo(it) } }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.fromFile(File(media, "multi.mkv")), ctx, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_FOLDER, Uri.fromFile(media).toString())
+            .putExtra(MainActivity.EXTRA_START_AT, 7.0).putExtra(MainActivity.EXTRA_START_PAUSED, true)
+        scenario = ActivityScenario.launch(intent)
+        waitFor(cue("ご飯を食べた"))
+        showControls()
+        compose.onNodeWithTag("tracks-button").performClick()
+        compose.onAllNodesWithTextSafe("简体").first().performClick()
+        tapAt(0.05f)
+        waitFor(cue("我们吃饭\n第二行"))
+        tapCueChar(0, 4, lines = 2)
+        waitFor(headword("我们"))
     }
 
     @Test fun fr06_middle_tap_toggles_controls() {

@@ -38,7 +38,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             manifestPlaceholders["appLabel"] = "Mugi Reader"
-            ndk { abiFilters += listOf("arm64-v8a") }
+            // arm64 for phones; `-PreleaseAbis=arm64-v8a,x86_64` adds the emulator ABI for release smoke tests.
+            ndk { abiFilters += (providers.gradleProperty("releaseAbis").orNull ?: "arm64-v8a").split(",") }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
