@@ -1,6 +1,6 @@
 # 001 Player with subtitle scanning and cue navigation
 
-Status: draft, 2026-12-27. Owner decisions from the grill are recorded below. No blocking open questions remain; waiting for the owner's review.
+Status: approved by the owner's delegation, 2026-12-27 ("keep working until you reach a usable app and test it"). Owner decisions from the grill are recorded below. No blocking open questions remain.
 
 ## Context
 
@@ -33,8 +33,8 @@ This spec is the first slice: play a local video with mpv, show the cue as scann
 | FR-03 | M | **Subtitle sources.** On load the app picks up external subtitle files next to the video (`Name.<lang>.srt`, `.ass`, `.ssa`, matched by filename, same rule as the owner's mpv `sub-auto=fuzzy`) and the embedded text tracks of the container (MKV). The user can pick another file manually. Text subtitles only (D-03). |
 | FR-04 | M | **Cue overlay.** The app shows the current cue of the selected subtitle track as text, drawn by the app. mpv's own subtitle rendering is off. Formatting tags are stripped. Font (including an imported font file), size, color, outline and vertical position are settings. |
 | FR-05 | M | **Scan.** Tapping a character in the cue overlay opens the dictionary popup for the text starting at that character (the same lookup behavior as Hoshi's reader). The popup shows Yomitan term, frequency and pitch dictionaries as in Hoshi. Setting "pause when scanning" is off by default (D-06); when on, the video pauses on scan. |
-| FR-06 | M | **Cue navigation by tap zones.** Tapping the left zone of the video goes to the previous cue (or the start of the current one, matching mpv's `sub-seek` behavior, OQ-03). Tapping the right zone goes to the next cue. Tapping the middle zone toggles the controls and play/pause. A neutral band between zones keeps near-boundary taps from misfiring. Default zones are 35% left, 30% middle, 35% right of the video width (default, confirm), and the cue overlay always takes taps on its text first. |
-| FR-07 | M | **Cue navigation by swipe.** A horizontal swipe over the video moves to the previous or next cue, like `Ctrl+Left/Right` in mpv. |
+| FR-06 | M | **Cue navigation by tap zones.** Tapping the left zone restarts the current cue when more than 1 s of it has played (`sub-seek 0`), otherwise goes to the previous cue (`sub-seek -1`), like a Kindle page-back (OQ-03). Tapping the right zone goes to the next cue. Tapping the middle zone toggles the controls and play/pause. A neutral band between zones keeps near-boundary taps from misfiring. Default zones are 35% left, 30% middle, 35% right of the video width (default, confirm), and the cue overlay always takes taps on its text first. |
+| FR-07 | M | **Cue navigation by swipe.** A horizontal swipe over the video moves to the previous or next cue, exactly like `Ctrl+Left/Right` in mpv (`sub-seek -1` and `sub-seek 1`, no restart rule). |
 | FR-08 | M | **Dictionaries and profiles.** The user imports Yomitan dictionary zips (term, frequency, pitch, kanji). There is a profile for Japanese and one for Chinese, each with its own dictionary set. The profile is picked from the subtitle track's language and can be overridden per video and in settings. The app ships no dictionaries. |
 | FR-09 | S | **Subtitle timing.** From the controls the user can align the current time to the previous or next cue (sets the offset so that cue starts now) and nudge the offset by 100 ms. The offset is remembered per video. (asbplayer's model, `../../research-existing-solutions.md`.) |
 | FR-10 | S | **Second subtitle track.** The user can show a second track (for example English under Chinese) in the overlay. Only the primary track is scannable (default, confirm). |
@@ -54,7 +54,7 @@ This spec is the first slice: play a local video with mpv, show the cue as scann
 | NFR-04 | Works offline. The app makes no network calls in this spec. |
 | NFR-05 | Android 8.0 (API 26) or newer, arm64-v8a (same floor as Hoshi, default, confirm). |
 | C-01 | GPL-3.0-or-later. Copied code keeps its license and attribution (ADR-0001, ADR-0004). |
-| C-02 | Kotlin, Jetpack Compose, Hilt. libmpv for playback, `hoshidicts` for dictionary queries (ADR-0002, ADR-0004). |
+| C-02 | Kotlin, Jetpack Compose, manual dependency wiring (no Hilt, see changelog). libmpv for playback, `hoshidicts` for dictionary queries (ADR-0002, ADR-0004). |
 | C-03 | Tests do not reach the network. |
 
 ## Assumptions
@@ -69,7 +69,7 @@ This spec is the first slice: play a local video with mpv, show the cue as scann
 | --- | --- | --- |
 | ~~OQ-01~~ | FR-04, FR-05 | (answered 2026-12-27) How exactly does a scan start? Hoshi scans by tapping a character, the lookup runs from that character to the end of the cue. Answered: tap only (D-10). |
 | ~~OQ-02~~ | NFR-01 | (answered 2026-12-27) Which phone? Redmi Note 13 Pro, Android 16, HyperOS 3 (D-12). |
-| OQ-03 | FR-06 | What does mpv's `sub-seek -1` do while a cue is showing: go to its start or to the previous cue? We copy that behavior. To test in mpv on the desktop and record here. |
+| ~~OQ-03~~ | FR-06 | (answered 2026-12-27, tested with mpv on the desktop, `/tmp` script in the log below) Inside a cue, `sub-seek -1` goes to the **previous** cue's start, never to the current cue's start. `sub-seek 0` goes to the current cue's start; between cues it goes to the previous cue's start. `sub-seek -1` on the first cue and `sub-seek 1` on the last cue do nothing. Seeks land about 40 ms after the cue start. So the left tap adds a restart rule (FR-06). |
 | OQ-04 | FR-05 | Should the popup stay where the video is playing (overlay at the bottom or top), or take the lower half of the screen like Hoshi's reader? |
 | OQ-05 | FR-06, FR-07 | Does a swipe also seek by time when started on the seek bar only, as proposed? Any other gesture you want (double-tap, long-press for speed)? |
 | OQ-06 | FR-09 | You mentioned `Ctrl+Shift+Alt+arrows` in asbplayer. Its docs list `Ctrl+Left/Right` (align to the previous or next subtitle) and `Ctrl+Shift+Left/Right` (nudge 100 ms). Is that the behavior you mean? |
@@ -94,3 +94,4 @@ Network sources, Anki, PGS and ASS typesetting, YouTube, a library or bookshelf 
 
 - 2026-12-27: first draft.
 - 2026-12-27: OQ-01, OQ-02 and OQ-07 answered (D-10, D-11, D-12).
+- 2026-12-27: OQ-03 answered by test. FR-06 left tap gets a restart rule, FR-07 stays plain `sub-seek`. C-02 drops Hilt: the app is small and Hilt adds code generation to every build. Spec approved by delegation.
