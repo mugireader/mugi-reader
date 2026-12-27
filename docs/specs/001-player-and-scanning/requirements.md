@@ -1,6 +1,6 @@
 # 001 Player with subtitle scanning and cue navigation
 
-Status: draft, 2026-12-27. Owner decisions from the grill are recorded below. Not approved: blocking open questions remain (OQ-01, OQ-02).
+Status: draft, 2026-12-27. Owner decisions from the grill are recorded below. No blocking open questions remain; waiting for the owner's review.
 
 ## Context
 
@@ -18,6 +18,9 @@ This spec is the first slice: play a local video with mpv, show the cue as scann
 - **D-06** Pausing on scan is a setting. The owner prefers playback to keep going.
 - **D-07** Japanese and Chinese are equal targets, with a dictionary profile per language.
 - **D-08** Anki is far down the backlog and not in this spec.
+- **D-10** A scan starts by tapping a character. No drag-selection of phrases (OQ-01, 27 Dec).
+- **D-11** With no language tag on a subtitle, the last used profile applies (OQ-07, 27 Dec).
+- **D-12** Test device: Xiaomi Redmi Note 13 Pro, Android 16 (BP2A250605031.83), HyperOS 3.0.308.0 (OQ-02, 27 Dec, model to confirm over adb). Automated tests also run on an emulator.
 - **D-09** Tap-zone geometry is not a concern for the owner. We pick defaults and make them adjustable (see FR-06).
 
 ## Requirements
@@ -45,7 +48,7 @@ This spec is the first slice: play a local video with mpv, show the cue as scann
 
 | ID | Requirement |
 | --- | --- |
-| NFR-01 | 1080p HEVC and H.264 (10-bit included) play without dropped-frame stutter on the owner's phone, with hardware decoding on when available (OQ-02 for the device). |
+| NFR-01 | 1080p HEVC and H.264 (10-bit included) play without dropped-frame stutter on the Redmi Note 13 Pro (D-12), with hardware decoding on when available. |
 | NFR-02 | From tap to popup visible takes under 300 ms for a lookup on a warm dictionary (default, confirm), measured on the owner's phone. |
 | NFR-03 | A cue navigation (tap or swipe) shows the new cue within 500 ms. |
 | NFR-04 | Works offline. The app makes no network calls in this spec. |
@@ -64,13 +67,13 @@ This spec is the first slice: play a local video with mpv, show the cue as scann
 
 | ID | Blocks | Question |
 | --- | --- | --- |
-| OQ-01 | FR-04, FR-05 | **Blocking.** How exactly does a scan start? Hoshi scans by tapping a character, the lookup runs from that character to the end of the cue. Is that enough, or do you also want drag-selection of a phrase? Recommended: tap only. |
-| OQ-02 | NFR-01 | **Blocking.** Which phone (model and Android version)? Decides hardware decoding settings and the test device. |
+| ~~OQ-01~~ | FR-04, FR-05 | (answered 2026-12-27) How exactly does a scan start? Hoshi scans by tapping a character, the lookup runs from that character to the end of the cue. Answered: tap only (D-10). |
+| ~~OQ-02~~ | NFR-01 | (answered 2026-12-27) Which phone? Redmi Note 13 Pro, Android 16, HyperOS 3 (D-12). |
 | OQ-03 | FR-06 | What does mpv's `sub-seek -1` do while a cue is showing: go to its start or to the previous cue? We copy that behavior. To test in mpv on the desktop and record here. |
 | OQ-04 | FR-05 | Should the popup stay where the video is playing (overlay at the bottom or top), or take the lower half of the screen like Hoshi's reader? |
 | OQ-05 | FR-06, FR-07 | Does a swipe also seek by time when started on the seek bar only, as proposed? Any other gesture you want (double-tap, long-press for speed)? |
 | OQ-06 | FR-09 | You mentioned `Ctrl+Shift+Alt+arrows` in asbplayer. Its docs list `Ctrl+Left/Right` (align to the previous or next subtitle) and `Ctrl+Shift+Left/Right` (nudge 100 ms). Is that the behavior you mean? |
-| OQ-07 | FR-08 | If a video has no language tag on its subtitle, which profile applies? Recommended: the last one used, with a prompt to override. |
+| ~~OQ-07~~ | FR-08 | (answered 2026-12-27) No language tag: the last used profile applies (D-11). |
 
 ## Acceptance criteria
 
@@ -90,3 +93,4 @@ Network sources, Anki, PGS and ASS typesetting, YouTube, a library or bookshelf 
 ## Changelog
 
 - 2026-12-27: first draft.
+- 2026-12-27: OQ-01, OQ-02 and OQ-07 answered (D-10, D-11, D-12).
