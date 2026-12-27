@@ -44,11 +44,28 @@ Rule: every test or check names the requirement it verifies (for example `FR-05 
 - **Instrumented and Compose tests:** UI components and app wiring, run on the emulator.
 - **Agent-driven mobile-mcp checks:** gestures and scan flows end to end, plus performance checks on the owner's phone.
 
-Gradle test commands are added when the app exists.
+## 4a. Commands
+
+Environment (not in non-interactive shells by default):
+
+```sh
+export JAVA_HOME="$(mise where java@temurin-21)" ANDROID_HOME="$HOME/Android/Sdk" ANDROID_AVD_HOME="$HOME/.config/.android/avd"
+```
+
+| Command | Runs | Needs |
+| --- | --- | --- |
+| `python3 tools/fixtures/build_fixtures.py` | Builds the fixture dictionaries, `cues.mkv`, `multi.mkv` and the external SRTs into `tools/fixtures/out/` (deterministic). Run it once after cloning. | ffmpeg |
+| `./gradlew testDebugUnitTest` | JVM unit tests: cue text, lookup text, tap zones, gestures, cue index (mpv `sub-seek` semantics), SRT/ASS/VTT parsing, Matroska reader on fixtures, glossary HTML, popup, timing, BR-01 | fixtures |
+| `./gradlew connectedDebugAndroidTest` | On the emulator or phone: real hoshidicts import and lookup (Japanese deinflection, Chinese), and end-to-end player flows with real libmpv: tap zones, swipes, dead band, scan, pause on scan, track switch to Chinese, offset, resume | a booted device, fixtures |
+| `MUGI_REAL_MKV=<file.mkv> MUGI_REAL_EXPECT=<expect.txt> ./gradlew testDebugUnitTest --tests '*MatroskaRealFileTest*'` | Cross-checks the Matroska reader against ffprobe on a real episode. Make the expect file with `tools/fixtures/expect_from_ffmpeg.py <file.mkv>`. | a real MKV |
+
+Start the emulator headless: `$ANDROID_HOME/emulator/emulator -avd mugi-test -no-window -no-audio -gpu swiftshader_indirect -no-snapshot-save`.
+
+Instrumented tests start the player with the debug extras `app.mugi.reader.START_AT` (seconds) and `app.mugi.reader.START_PAUSED` (boolean) so cue positions are exact.
 
 ## 5. Safety
 
 - Agents must not read or change the owner's phone data, accounts, other apps or settings.
-- Only install, launch, clear and uninstall the debug build `app.mugi.reader.debug`. **Placeholder id**: replace it once the app exists.
+- Only install, launch, clear and uninstall the debug build `app.mugi.reader.debug` (release build: `app.mugi.reader`).
 - Do not use `mobile_open_url`, `mobile_set_location` or `mobile_clipboard` on the owner's phone unless a test needs it and the owner agreed.
 - Prefer the emulator unless the check needs the real phone.
