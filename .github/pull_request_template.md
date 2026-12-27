@@ -11,9 +11,9 @@
 ## How it was tested
 
 - [ ] tests and lint pass
-- [ ] New tests named after the requirement they verify (`test_frNN_…`)
+- [ ] New tests named after the requirement they verify (`FR-NN ...`)
 
 ## Checklist
 
 - [ ] Spec / ADR / GLOSSARY updated if a decision or term changed
-- [ ] No secrets, `.env` committed
+- [ ] No secrets or `.env` committed
