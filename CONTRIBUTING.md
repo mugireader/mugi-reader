@@ -46,7 +46,7 @@ Feature work follows `docs/specs/README.md` (skill: `sdd`): grill → requiremen
 - **TDD** for tickets (skill: `tdd`): red, then green, one seam at a time, at the seams agreed in the design.
 - Test names cite the requirement they verify (`FR-05 ...`).
 - A bug fix starts with a failing test that reproduces it (skill: `diagnosing-bugs` for hard ones).
-- Test commands are added here once the stack is chosen.
+- Android test setup, targets and agent-driven checks: `docs/testing.md`. Gradle test commands are added there and here when the app exists.
 
 ## 6. Definition of done
 

@@ -27,3 +27,7 @@ GitHub Issues on the project repo via `gh`. Tickets cite their spec and requirem
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Testing
+
+Android test targets, mobile-mcp setup and the testing layers are in `docs/testing.md`.
