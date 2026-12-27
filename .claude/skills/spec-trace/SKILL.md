@@ -1,6 +1,6 @@
 ---
 name: spec-trace
-description: Check traceability for a milk-apk spec, so every requirement is covered by design, plan, tickets and tests, and nothing cites a requirement that doesn't exist. Use before approving a spec stage, before the feature freeze, or when asked "what's not covered".
+description: Check traceability for a mugi-reader spec, so every requirement is covered by design, plan, tickets and tests, and nothing cites a requirement that doesn't exist. Use before approving a spec stage, before the feature freeze, or when asked "what's not covered".
 ---
 
 # Spec trace

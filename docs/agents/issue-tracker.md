@@ -49,7 +49,7 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
 
-## milk-apk conventions
+## mugi-reader conventions
 
 - Every ticket body starts with `Spec: docs/specs/NNN-name/` and a `Satisfies: FR-xx, NFR-yy` line. `spec-trace` reads these lines.
 - Label each ticket `spec:NNN` (create it with `gh label create` on first use).

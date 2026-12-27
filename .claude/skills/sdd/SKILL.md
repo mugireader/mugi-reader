@@ -1,9 +1,9 @@
 ---
 name: sdd
-description: Spec-driven development flow for milk-apk. Use when starting a new feature, changing scope, or moving a spec in docs/specs/ to its next stage (requirements, design, plan, tickets, implementation).
+description: Spec-driven development flow for mugi-reader. Use when starting a new feature, changing scope, or moving a spec in docs/specs/ to its next stage (requirements, design, plan, tickets, implementation).
 ---
 
-# Spec-driven development (milk-apk)
+# Spec-driven development (mugi-reader)
 
 Specs live in `docs/specs/NNN-short-name/`. Read `docs/specs/README.md` for conventions. A stage starts only after the previous one is approved by the user.
 

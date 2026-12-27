@@ -1,6 +1,6 @@
-# milk-apk
+# Mugi Reader
 
-Android app to watch dramas in an mpv/VLC-like player and scan subtitle text with a Yomitan-style hover dictionary, in the style of the open-source Hoshi Reader. First project of the `milk` organization (language-learning tools). See `README.md` and `docs/`.
+Android app (Mugi Reader) to watch dramas and anime in an mpv-based player and scan subtitle text with a Yomitan-style dictionary, in the style of the open-source Hoshi Reader. First project of the `milk` organization (language-learning tools). See `README.md` and `docs/`.
 
 ## How we work: spec-driven development
 
@@ -8,7 +8,8 @@ Android app to watch dramas in an mpv/VLC-like player and scan subtitle text wit
 - Requirement IDs (BR, FR, NFR, C, A, OQ) are permanent. Code, tests, tickets and design sections cite them. Run `spec-trace` before closing a spec stage.
 - A decision that is hard to reverse, surprising, and a real trade-off goes in `docs/adr/` (format: `domain-modeling` skill). Domain terms go in `GLOSSARY.md`.
 - Specs, code and identifiers are in English.
-- Stack: not decided yet. It is settled during the first grill and recorded as an ADR.
+- Stack: Kotlin, Jetpack Compose, Hilt, libmpv for playback, `hoshidicts` for dictionaries (ADR-0002, ADR-0004). Code is copied from Hoshi Reader Android and mpvKt/mpvEx, never forked.
+- Owner context (how they study, what they use today): `docs/context/owner-workflow.md`. Prior art: `docs/research-existing-solutions.md`.
 
 ## Repo rules (full text: `CONTRIBUTING.md`)
 

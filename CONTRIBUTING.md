@@ -1,4 +1,4 @@
-# Contributing to milk-apk
+# Contributing to mugi-reader
 
 Short on purpose: if a rule here is wrong, change it in a PR, don't ignore it.
 

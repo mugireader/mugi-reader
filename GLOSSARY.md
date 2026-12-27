@@ -1,4 +1,4 @@
-# milk-apk
+# Mugi Reader
 
 Android app for watching dramas with a mpv/VLC-like player and scanning subtitle text with a hover dictionary. Terms are added as the grill settles them.
 
