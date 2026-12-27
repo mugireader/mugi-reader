@@ -13,3 +13,7 @@ _Avoid_: Line, caption
 **Scan**:
 Selecting text in a **Cue** to look it up in the dictionary popup.
 _Avoid_: Tap-lookup, hover (on touch, the gesture is a scan)
+
+**Tap zone**:
+One of three horizontal regions of the video surface: left (previous **Cue**), middle (toggle pause and controls) and right (next **Cue**). A dead band between zones prevents misfires.
+_Avoid_: Hotspot, area
