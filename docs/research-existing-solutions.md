@@ -15,3 +15,11 @@ Searched GitHub for Android apps or libraries that already combine a video playe
 Conclusion: no app combines mpv playback with Hoshi's dictionary engine. Parts exist for each half, so this project is mostly integration.
 
 mpv's `sub-seek <n>` command does the cue skipping (`sub-seek 1` next, `sub-seek -1` previous, `sub-seek 0` start of the current cue), and the `sub-text`, `sub-start`, `sub-end` properties expose the current cue. This is what Ctrl+arrow does on desktop, so gesture seeking needs no thresholds of our own.
+
+## asbplayer (added 2026-12-27)
+
+[asbplayer](https://github.com/killergerbah/asbplayer) (AGPL-3.0, TypeScript, active, 1.5k stars) is a browser player that shows subtitles as selectable text for Yomitan. The owner used it and dropped it because browser video playback lags. Worth copying as ideas, not files (AGPL):
+
+- Subtitle timing from the keyboard: `Ctrl+Left/Right` aligns the current timestamp to the previous or next subtitle (sets the offset), `Ctrl+Shift+Left/Right` moves the offset by 100 ms. On touch, the overlay UI has buttons: tap aligns to the left or right subtitle, hold nudges 100 ms. Source: `docs/docs/guides/subtitle-timing.md`, logic in `common/subtitle-collection/`.
+- Auto-pause at the start or end of each subtitle, repeat, condensed playback (skips video with no subtitles).
+- mpv equivalents: `sub-delay` property, `sub-step`, `sub-seek`.
