@@ -1,0 +1,28 @@
+# milk-apk
+
+Android app to watch dramas in an mpv/VLC-like player and scan subtitle text with a Yomitan-style hover dictionary, in the style of the open-source Hoshi Reader. First project of the `milk` organization (language-learning tools). See `README.md` and `docs/`.
+
+## How we work: spec-driven development
+
+- Run the `sdd` skill for any new feature or change of scope. The flow is grill → `requirements.md` → `design.md` → `plan.md` → tickets → TDD. Details are in `docs/specs/README.md`.
+- Requirement IDs (BR, FR, NFR, C, A, OQ) are permanent. Code, tests, tickets and design sections cite them. Run `spec-trace` before closing a spec stage.
+- A decision that is hard to reverse, surprising, and a real trade-off goes in `docs/adr/` (format: `domain-modeling` skill). Domain terms go in `GLOSSARY.md`.
+- Specs, code and identifiers are in English.
+- Stack: not decided yet. It is settled during the first grill and recorded as an ADR.
+
+## Repo rules (full text: `CONTRIBUTING.md`)
+
+- Commits and PR titles use Conventional Commits: `<type>(<scope>): <subject>`, ≤ 72 chars, lower-case subject, no trailing period. Requirement IDs go in a `Refs:` footer. Spec/ADR changes are committed separately from code. The `.githooks/commit-msg` hook enforces this.
+- Never commit to `main`. Work on `<author>/<slug>` branches; PRs are squash-merged.
+- Tests never reach the network.
+- Licenses: any code or data copied or ported from Hoshi Reader, Yomitan or other open-source projects must keep its license and attribution. Check the license before copying (record it in an ADR).
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on the project repo via `gh`. Tickets cite their spec and requirement IDs. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

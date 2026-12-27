@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+local.properties
+
+# android / gradle
+.gradle/
+build/
+*.apk
+*.aab
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# local scratch (to-tickets local mode, handoffs)
+.scratch/
+.DS_Store
