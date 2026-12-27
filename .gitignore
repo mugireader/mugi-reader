@@ -19,3 +19,7 @@ captures/
 # local scratch (to-tickets local mode, handoffs)
 .scratch/
 .DS_Store
+
+# generated test fixtures (rebuild with tools/fixtures/build.sh)
+tools/fixtures/out/*
+!tools/fixtures/out/.gitkeep

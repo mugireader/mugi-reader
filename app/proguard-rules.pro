@@ -1,0 +1,2 @@
+-keep class de.manhhao.hoshi.** { *; }
+-keep class is.xyz.mpv.** { *; }

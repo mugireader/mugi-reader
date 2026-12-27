@@ -1,0 +1,4 @@
+[submodule "third_party/hoshidicts-kotlin-bridge"]
+	path = third_party/hoshidicts-kotlin-bridge
+	url = https://github.com/HuangAntimony/hoshidicts-kotlin-bridge.git
+	branch = codex/hoshidicts-multilingual-bridge
