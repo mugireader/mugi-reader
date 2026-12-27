@@ -23,3 +23,6 @@ captures/
 # generated test fixtures (rebuild with tools/fixtures/build.sh)
 tools/fixtures/out/*
 !tools/fixtures/out/.gitkeep
+
+# personal build content: bundled dictionaries and sample clips (copyrighted, never commit)
+app/bundled/

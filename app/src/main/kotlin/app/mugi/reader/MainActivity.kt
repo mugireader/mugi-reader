@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import app.mugi.reader.ui.DictionariesScreen
 import app.mugi.reader.ui.FolderScreen
 import app.mugi.reader.ui.HomeScreen
@@ -33,6 +34,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        // First-launch install of bundled dictionaries and samples. Instrumented tests skip it to keep timing deterministic.
+        if (!intent.getBooleanExtra(EXTRA_SKIP_SETUP, false)) {
+            container.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { container.bundled.installIfNeeded() }
+        }
         handleIntent(intent)
         setContent {
             MugiTheme {
@@ -75,5 +80,6 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_FOLDER = "app.mugi.reader.FOLDER"
         const val EXTRA_START_AT = "app.mugi.reader.START_AT"
         const val EXTRA_START_PAUSED = "app.mugi.reader.START_PAUSED"
+        const val EXTRA_SKIP_SETUP = "app.mugi.reader.SKIP_SETUP"
     }
 }

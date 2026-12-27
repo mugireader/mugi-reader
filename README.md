@@ -40,3 +40,7 @@ Spec-driven: `CLAUDE.md`, `docs/specs/`, `docs/adr/`. Prior art and why this is 
 | Dictionary engine | [hoshidicts](https://github.com/Manhhao/hoshidicts) via [hoshidicts-kotlin-bridge](https://github.com/HuangAntimony/hoshidicts-kotlin-bridge), submodule | GPL-3.0 |
 | Structured-content rendering | ported from Hoshi Reader Android's `popup.js` | GPL-3.0 |
 | Fonts | Space Grotesk, JetBrains Mono | OFL-1.1 (`docs/licenses/`) |
+
+## Bundled content (personal build)
+
+`python3 tools/bundle/fetch_dictionaries.py` downloads Jitendex (Japanese, CC BY-SA 4.0, Stephen Kraus, jitendex.org) and CC-CEDICT for Yomitan (Chinese, CC BY-SA 4.0 data from MDBG, converter by MarvNC). `python3 tools/bundle/make_samples.py` cuts two 50 s samples with subtitles from `/mnt/media`. Both write to the gitignored `app/bundled/`, and the next build ships them: on first launch the app imports the dictionaries and adds a Samples folder. Never publish an APK built with the samples (ADR-0006).

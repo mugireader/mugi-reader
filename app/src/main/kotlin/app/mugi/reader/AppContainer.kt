@@ -25,6 +25,7 @@ class AppContainer(context: Context) {
     val library = LibraryStore(File(context.filesDir, "library.json"))
     val files = MediaFiles(context)
     val dictionaries = DictionaryManager(File(context.filesDir, "dicts"))
+    val bundled = app.mugi.reader.data.BundledContent(context, dictionaries, library)
 
     fun rememberProfile(p: Profile) {
         if (settings.value.lastProfile != p) appScope.launch { settingsStore.update { it.copy(lastProfile = p) } }

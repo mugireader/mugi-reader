@@ -58,6 +58,9 @@ android {
     sourceSets["main"].kotlin.directories.add(
         rootProject.file("third_party/hoshidicts-kotlin-bridge/app/src/main/java").absolutePath
     )
+    // Personal build content (tools/bundle/): dictionaries and sample clips, gitignored. Absent in a clean clone.
+    file("bundled").takeIf { it.isDirectory }?.let { sourceSets["main"].assets.directories.add(it.absolutePath) }
+    androidResources { noCompress += listOf("zip", "mkv") }
     sourceSets["androidTest"].assets.directories.add(rootProject.file("tools/fixtures/out").absolutePath)
     sourceSets["test"].resources.directories.add(rootProject.file("tools/fixtures/out").absolutePath)
     testOptions { unitTests.isReturnDefaultValues = true }

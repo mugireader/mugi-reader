@@ -70,7 +70,8 @@ fun DictionariesScreen(back: () -> Unit) {
     val settings by app.settings.collectAsState()
     var profile by remember { mutableStateOf(settings.lastProfile) }
     var version by remember { mutableIntStateOf(0) }
-    val items = remember(profile, version) { app.dictionaries.list(profile) }
+    val setup by app.bundled.progress.collectAsState()
+    val items = remember(profile, version, setup.done, setup.running) { app.dictionaries.list(profile) }
     var busy by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var query by remember { mutableStateOf("") }

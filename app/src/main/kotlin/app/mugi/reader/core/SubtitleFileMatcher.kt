@@ -5,7 +5,7 @@ data class SubtitleCandidate(val name: String, val language: String?, val format
 /** Finds external subtitle files next to a video, like mpv's `sub-auto=fuzzy` (FR-03). */
 object SubtitleFileMatcher {
     private val formats = setOf("srt", "ass", "ssa", "vtt")
-    private val knownTags = Regex("^[a-z]{2,3}([-_][A-Za-z]{2,4})?$")
+    private val knownTags = Regex("^[a-z]{2,3}([-_][a-z]{2,4})?$", RegexOption.IGNORE_CASE)
 
     fun match(videoName: String, siblings: List<String>): List<SubtitleCandidate> {
         val base = videoName.substringBeforeLast('.')

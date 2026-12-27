@@ -94,4 +94,5 @@ Network sources, Anki, PGS and ASS typesetting, YouTube, a library or bookshelf 
 
 - 2026-12-27: first draft.
 - 2026-12-27: OQ-01, OQ-02 and OQ-07 answered (D-10, D-11, D-12).
+- 2026-12-27 (owner, after first use): FR-05 default lookup is a compact popup by the tapped word that never moves the subtitles; the side panel stays as a style. FR-10 second line shows at the top of the screen by default (like the owner's mpv dual-subs) and is scannable when it has a dictionary. FR-03/FR-09: the tracks picked and an offset per track are remembered per video. ADR-0006: the personal build ships Jitendex, CC-CEDICT and two sample clips.
 - 2026-12-27: OQ-03 answered by test. FR-06 left tap gets a restart rule, FR-07 stays plain `sub-seek`. C-02 drops Hilt: the app is small and Hilt adds code generation to every build. Spec approved by delegation.

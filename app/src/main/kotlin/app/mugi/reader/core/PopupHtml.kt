@@ -5,11 +5,11 @@ package app.mugi.reader.core
  * No scripts, no network: the WebView runs with JavaScript off.
  */
 object PopupHtml {
-    fun document(entries: List<DictEntry>, dictCss: String, profile: Profile, fontSizePx: Int = 16): String {
+    fun document(entries: List<DictEntry>, dictCss: String, profile: Profile, fontSizePx: Int = 16, compact: Boolean = false): String {
         val body = if (entries.isEmpty()) empty() else entries.joinToString("") { card(it, profile) }
         return """<!doctype html><html lang="${profile.id}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>${baseCss(fontSizePx)}</style><style>${sanitizeCss(dictCss)}</style></head>
+<style>${baseCss(fontSizePx)}${if (compact) COMPACT_CSS else ""}</style><style>${sanitizeCss(dictCss)}</style></head>
 <body>$body</body></html>"""
     }
 
@@ -83,6 +83,9 @@ object PopupHtml {
     fun sanitizeCss(css: String): String =
         css.replace(Regex("""(?i)@import[^;]*;?"""), "").replace(Regex("""(?i)url\s*\([^)]*\)"""), "none")
             .replace("</", "<\\/")
+
+    /** Tighter spacing for the popup by the word. */
+    private const val COMPACT_CSS = "body{padding:2px 14px 10px}.entry{padding:10px 0 10px}.term{font-size:1.45em}.dict{margin-top:6px}.chips{margin-top:5px}.head{margin-bottom:4px}"
 
     private fun baseCss(px: Int) = """
 :root{color-scheme:dark;--bg:#141414;--surface:#1A1A1A;--border:#262626;--fg:#F5F5F5;--muted:#9A9A9A;--faint:#6B6B6B;--accent:#E8C46A;--violet:#A78BFA;--sky:#38BDF8;--pink:#F472B6}

@@ -28,4 +28,12 @@ class SubtitleFileMatcherTest {
         val got = SubtitleFileMatcher.match("Movie.mkv", listOf("Movie.forced.signs.srt"))
         assertEquals(listOf<String?>(null), got.map { it.language })
     }
+
+    @Test fun `FR-03 capitalized three-letter tags like Netflix rips`() {
+        val v = "Brush.Up.Life.EP01.1080p.NF.WEB-DL.DDP2.0.H.264-MagicStar.mkv"
+        val stem = v.removeSuffix(".mkv")
+        val got = SubtitleFileMatcher.match(v, listOf("$stem.Chs.srt", "$stem.Eng.srt", "$stem.Jpn.srt"))
+        assertEquals(listOf("chs", "eng", "jpn"), got.map { it.language })
+        assertEquals(listOf(Profile.Chinese, null, Profile.Japanese), got.map { LanguageResolver.profileFor(it.language) })
+    }
 }

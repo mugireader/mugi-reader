@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +68,8 @@ fun HomeScreen(navigate: (Screen) -> Unit) {
     }
     val recent = lib.videos.sortedByDescending { it.lastOpened }.take(8)
     val resume = recent.firstOrNull { it.positionSec > 5 && it.durationSec > 0 }
-    val dictCount = Profile.entries.sumOf { c.dictionaries.list(it).size }
+    val setup by c.bundled.progress.collectAsState()
+    val dictCount = remember(setup.running, setup.done) { Profile.entries.sumOf { c.dictionaries.list(it).size } }
 
     LazyColumn(
         Modifier.fillMaxSize().background(Mugi.Bg).windowInsetsPadding(WindowInsets.safeDrawing).testTag("home"),
@@ -93,7 +95,22 @@ fun HomeScreen(navigate: (Screen) -> Unit) {
                     PrimaryButton("Open video", Icons.Rounded.PlayArrow, Modifier.testTag("open-video")) { openFile.launch(arrayOf("video/*", "application/x-matroska", "application/octet-stream")) }
                     SecondaryButton("Add folder", Icons.Outlined.FolderOpen, Modifier.testTag("add-folder")) { openFolder.launch(null) }
                 }
-                if (dictCount == 0) {
+                if (setup.running) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Mugi.Surface).border(1.dp, Mugi.Border, RoundedCornerShape(12.dp))
+                        .padding(14.dp).testTag("setup"), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Mugi.Accent, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(setup.step, style = Type.bodyMedium, color = Mugi.Fg)
+                            Text("First launch only · ${setup.done + 1} of ${setup.total}. Scanning works when this finishes.", style = Type.small, color = Mugi.Muted)
+                        }
+                    }
+                } else if (setup.error != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Setup stopped: ${setup.error}", style = Type.small, color = Mugi.Danger)
+                }
+                if (dictCount == 0 && !setup.running) {
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Mugi.AccentSoft)
                         .pressable({ navigate(Screen.Dictionaries) }).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

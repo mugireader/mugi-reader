@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mugi.reader.container
 import app.mugi.reader.data.Settings
+import app.mugi.reader.data.LookupStyle
 import app.mugi.reader.data.SubFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -78,6 +79,14 @@ fun SettingsScreen(back: () -> Unit) {
             item {
                 Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
                     SectionLabel("Scanning")
+                    Card(padding = PaddingValues(0.dp)) {
+                        Box(Modifier.padding(12.dp)) {
+                            Segmented(LookupStyle.entries.map { it.label }, s.lookupStyle.ordinal) { i ->
+                                set { it.copy(lookupStyle = LookupStyle.entries[i]) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Card(padding = PaddingValues(0.dp)) {
                         SettingRow("Pause when I tap a word", "Off: the video keeps playing while the dictionary is open.", onClick = { set { it.copy(pauseOnScan = !it.pauseOnScan) } }) {
                             MugiSwitch(s.pauseOnScan) { v -> set { it.copy(pauseOnScan = v) } }
@@ -111,6 +120,15 @@ fun SettingsScreen(back: () -> Unit) {
                         }
                     }
 
+                    SectionLabel("Second line")
+                    Card(padding = PaddingValues(0.dp)) {
+                        SettingRow("Show at the top of the screen", if (s.secondaryOnTop) "Like mpv dual subs: second line on top, scanned line at the bottom." else "Second line sits just above the scanned line.") {
+                            MugiSwitch(s.secondaryOnTop) { v -> set { it.copy(secondaryOnTop = v) } }
+                        }
+                    }
+                    Text("Pick the second line in the player's Tracks panel. English is chosen automatically when there is one. A Japanese or Chinese second line can be scanned too.",
+                        style = Type.small, color = Mugi.Muted, modifier = Modifier.padding(top = 10.dp))
+
                     SectionLabel("Tap zones")
                     ZonePreview(s.zoneLeft, s.zoneRight)
                     Spacer(Modifier.height(10.dp))
@@ -131,7 +149,7 @@ fun SettingsScreen(back: () -> Unit) {
                         }
                     }
                     SectionLabel("About")
-                    Text("Mugi Reader 0.1 · GPL-3.0-or-later. Playback by mpv (libmpv, mpv-android). Dictionary engine hoshidicts from Hoshi Reader. Fonts: Space Grotesk, JetBrains Mono (OFL).",
+                    Text("Mugi Reader 0.1 · GPL-3.0-or-later. Playback by mpv (libmpv, mpv-android). Dictionary engine hoshidicts from Hoshi Reader. Fonts: Space Grotesk, JetBrains Mono (OFL). Dictionaries: Jitendex © Stephen Kraus, CC-CEDICT © MDBG, both CC BY-SA 4.0.",
                         style = Type.small, color = Mugi.Faint)
                     Spacer(Modifier.height(40.dp))
                 }

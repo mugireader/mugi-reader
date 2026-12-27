@@ -38,10 +38,14 @@ import java.io.File
 
 data class Popup(
     val query: String,
+    /** True when the scan came from the second subtitle line. */
+    val secondary: Boolean = false,
     val profile: Profile,
     val entries: List<DictEntry>?,
     val cueText: String,
     val tapIndex: Int,
+    /** Box of the tapped character in root pixels, for the popup style. */
+    val anchor: androidx.compose.ui.geometry.Rect? = null,
 )
 
 data class PlayerUiState(
@@ -171,29 +175,79 @@ class PlayerController(
     }
 
     /** Japanese or Chinese text track first (D-07), then the default, then the first scannable one. */
+    /** Stable identity of a subtitle track across launches: file name for external ones, track number for embedded. */
+    fun keyOf(t: Track): String =
+        if (t.external) "ext:" + (t.externalFile?.substringAfterLast('/') ?: t.title.orEmpty())
+        else "emb:${t.srcId}:${t.lang.orEmpty()}:${t.codec.orEmpty()}"
+
+    private fun trackByKey(key: String?): Track? = key?.let { k -> _state.value.tracks.firstOrNull { it.type == "sub" && keyOf(it) == k } }
+
     private fun chooseDefaultTracks() {
+        val rec = videoUri?.let { library.record(it.toString()) }
+        // What the user picked last time wins (FR-03, FR-10).
+        val savedPrimary = rec?.primaryTrack
+        val savedSecondary = rec?.secondaryTrack
+        if (savedPrimary != null && (savedPrimary == OFF || trackByKey(savedPrimary) != null)) {
+            applySub(trackByKey(savedPrimary)?.id ?: -1)
+            if (savedSecondary != null) applySecondary(trackByKey(savedSecondary)?.id ?: -1)
+            else autoSecondary(trackByKey(savedPrimary))
+            return
+        }
         val subs = _state.value.tracks.filter { it.type == "sub" && !it.isImage }
         val last = lastProfile()
         val primary = subs.firstOrNull { LanguageResolver.profileFor(it.lang) == (_state.value.profileOverride ?: last) }
             ?: subs.firstOrNull { LanguageResolver.profileFor(it.lang) != null }
             ?: subs.firstOrNull { it.selected } ?: subs.firstOrNull()
-        primary?.let { selectSub(it.id) }
-        val english = subs.firstOrNull { it.id != primary?.id && LanguageResolver.normalize(it.lang ?: "") in setOf("en", "eng") }
-        if (english != null && primary != null) MPVLib.setPropertyInt("secondary-sid", english.id)
+        primary?.let { applySub(it.id) }
+        autoSecondary(primary)
     }
 
+    private fun autoSecondary(primary: Track?) {
+        if (primary == null) return
+        val english = _state.value.tracks.firstOrNull { it.type == "sub" && !it.isImage && it.id != primary.id && LanguageResolver.normalize(it.lang ?: "") in setOf("en", "eng") }
+        if (english != null) applySecondary(english.id)
+    }
+
+    /** A user choice: applies and remembers it for this video. */
     fun selectSub(id: Int) {
+        applySub(id)
+        remember { it.copy(primaryTrack = trackKeyOrOff(id)) }
+    }
+
+    fun selectSecondary(id: Int) {
+        applySecondary(id)
+        remember { it.copy(secondaryTrack = trackKeyOrOff(id)) }
+    }
+
+    private fun trackKeyOrOff(id: Int) = _state.value.tracks.firstOrNull { it.id == id && it.type == "sub" }?.let(::keyOf) ?: OFF
+
+    private fun remember(f: (app.mugi.reader.data.VideoRecord) -> app.mugi.reader.data.VideoRecord) {
+        videoUri?.let { u -> library.upsert(u.toString(), f) }
+    }
+
+    /** The saved offset for a track, falling back to the video's older single offset. */
+    private fun offsetFor(t: Track?): SubOffset {
+        val rec = videoUri?.let { library.record(it.toString()) } ?: return SubOffset.Zero
+        val key = t?.let(::keyOf)
+        return SubOffset(key?.let { rec.trackOffsets[it] } ?: if (rec.trackOffsets.isEmpty()) rec.offsetMs else 0L)
+    }
+
+    private fun applySub(id: Int) {
         if (id <= 0) MPVLib.setPropertyString("sid", "no") else MPVLib.setPropertyInt("sid", id)
         // Embedded tracks only decode packets mpv reads after the switch; re-read the current spot so the line shows while paused.
         if (loaded) MPVLib.command("seek", "0", "relative+exact")
         val t = _state.value.tracks.firstOrNull { it.id == id && it.type == "sub" }
         val profile = LanguageResolver.resolve(_state.value.profileOverride, t?.lang, lastProfile())
         onProfileUsed(profile)
-        _state.update { it.copy(sid = id, profile = profile, cueCount = currentIndex(id)?.size ?: 0) }
+        val offset = offsetFor(t)
+        MPVLib.setPropertyDouble("sub-delay", offset.seconds)
+        _state.update { it.copy(sid = id, profile = profile, offset = offset, cueCount = currentIndex(id)?.size ?: 0) }
     }
 
-    fun selectSecondary(id: Int) {
+    private fun applySecondary(id: Int) {
         if (id <= 0) MPVLib.setPropertyString("secondary-sid", "no") else MPVLib.setPropertyInt("secondary-sid", id)
+        val t = _state.value.tracks.firstOrNull { it.id == id && it.type == "sub" }
+        runCatching { MPVLib.setPropertyDouble("secondary-sub-delay", offsetFor(t).seconds) }
         if (loaded) MPVLib.command("seek", "0", "relative+exact")
     }
 
@@ -273,16 +327,22 @@ class PlayerController(
 
     fun setOffset(o: SubOffset) {
         MPVLib.setPropertyDouble("sub-delay", o.seconds)
-        videoUri?.let { u -> library.upsert(u.toString()) { it.copy(offsetMs = o.ms) } }
+        val key = _state.value.tracks.firstOrNull { it.id == _state.value.sid && it.type == "sub" }?.let(::keyOf)
+        remember { r -> r.copy(offsetMs = o.ms, trackOffsets = if (key == null) r.trackOffsets else r.trackOffsets + (key to o.ms)) }
         _state.update { it.copy(offset = o) }
         flash(Flash.Kind.Offset)
     }
 
     /** FR-05: scan from the tapped character. */
-    fun scan(query: String, cueText: String, tapIndex: Int) {
-        val profile = _state.value.profile
+    /** Profile for the second line, or null when its language has no dictionary (English). */
+    fun secondaryProfile(): Profile? = _state.value.let { s ->
+        LanguageResolver.profileFor(s.tracks.firstOrNull { it.id == s.secondarySid && it.type == "sub" }?.lang)
+    }
+
+    fun scan(query: String, cueText: String, tapIndex: Int, secondary: Boolean = false, anchor: androidx.compose.ui.geometry.Rect? = null) {
+        val profile = if (secondary) secondaryProfile() ?: return else _state.value.profile
         if (scanPause.onScan(pauseOnScan, _state.value.paused)) MPVLib.setPropertyBoolean("pause", true)
-        _state.update { it.copy(popup = Popup(query, profile, null, cueText, tapIndex)) }
+        _state.update { it.copy(popup = Popup(query, secondary, profile, null, cueText, tapIndex, anchor)) }
         scope.launch {
             val entries = withContext(Dispatchers.Default) {
                 runCatching { EntryGrouping.group(lookup.lookup(profile, query)) }
@@ -384,5 +444,8 @@ class PlayerController(
     /** Test hook: the cue index of the selected track, or null while it is being built. */
     fun cueIndexForTest(): CueIndex? = currentIndex()
 
-    companion object { private const val TAG = "MugiPlayer" }
+    companion object {
+        private const val TAG = "MugiPlayer"
+        const val OFF = "off"
+    }
 }

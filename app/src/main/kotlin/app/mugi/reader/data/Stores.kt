@@ -22,6 +22,9 @@ private val Context.settingsStore by preferencesDataStore("settings")
 
 enum class SubFont(val label: String) { Serif("Mincho / Song"), Sans("Gothic / Hei") }
 
+/** How a scan shows its results (FR-05). */
+enum class LookupStyle(val label: String) { Popup("Popup by the word"), Panel("Side panel") }
+
 data class Settings(
     val pauseOnScan: Boolean = false,
     val subSize: Float = 26f,
@@ -32,6 +35,9 @@ data class Settings(
     val zoneRight: Float = 0.35f,
     val lastProfile: Profile = Profile.Japanese,
     val hwdec: Boolean = true,
+    /** Dual subtitles (FR-10): the second line at the top of the screen, like the owner's mpv dual-subs.lua. */
+    val secondaryOnTop: Boolean = true,
+    val lookupStyle: LookupStyle = LookupStyle.Popup,
 ) {
     val zones: TapZoneConfig get() = TapZoneConfig(zoneLeft, zoneRight)
 }
@@ -48,6 +54,8 @@ class SettingsStore(private val context: Context) {
         val zr = floatPreferencesKey("zone_right")
         val last = stringPreferencesKey("last_profile")
         val hw = booleanPreferencesKey("hwdec")
+        val top = booleanPreferencesKey("secondary_top")
+        val style = stringPreferencesKey("lookup_style")
     }
 
     val flow: Flow<Settings> = context.settingsStore.data.map { p -> p.toSettings() }
@@ -62,6 +70,8 @@ class SettingsStore(private val context: Context) {
         zoneRight = this[K.zr] ?: 0.35f,
         lastProfile = Profile.fromId(this[K.last]) ?: Profile.Japanese,
         hwdec = this[K.hw] ?: true,
+        secondaryOnTop = this[K.top] ?: true,
+        lookupStyle = this[K.style]?.let { runCatching { LookupStyle.valueOf(it) }.getOrNull() } ?: LookupStyle.Popup,
     )
 
     suspend fun update(f: (Settings) -> Settings) {
@@ -76,6 +86,8 @@ class SettingsStore(private val context: Context) {
             p[K.zr] = n.zoneRight
             p[K.last] = n.lastProfile.id
             p[K.hw] = n.hwdec
+            p[K.top] = n.secondaryOnTop
+            p[K.style] = n.lookupStyle.name
         }
     }
 }
@@ -90,6 +102,11 @@ data class VideoRecord(
     val offsetMs: Long = 0,
     val profileOverride: String? = null,
     val lastOpened: Long = 0,
+    /** Track keys the user picked ("off" for none), restored on reopen (FR-03, FR-10). */
+    val primaryTrack: String? = null,
+    val secondaryTrack: String? = null,
+    /** Subtitle offset per track key, in ms (FR-09). [offsetMs] mirrors the primary track's. */
+    val trackOffsets: Map<String, Long> = emptyMap(),
 )
 
 @Serializable

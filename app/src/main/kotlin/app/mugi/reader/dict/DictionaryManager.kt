@@ -38,11 +38,16 @@ class DictionaryImportException(message: String) : Exception(message)
 /**
  * Imports Yomitan dictionaries per profile and answers lookups through hoshidicts (FR-05, FR-08, ADR-0004).
  * Layout: `<root>/<profile>/<dir>/` holds what the native importer wrote; `<root>/<profile>/dictionaries.json`
- * holds titles, counts, order and the enabled flag. Thread-safe: all native calls are serialized.
+ * holds titles, counts, order and the enabled flag.
+ *
+ * Locking: [lock] guards metadata and lookup sessions and is only held briefly, so the UI can list
+ * dictionaries while a long import runs. [importLock] serializes imports; the native import (tens of seconds
+ * for Jitendex) runs under it alone. Holding one lock across the import caused an ANR on first launch.
  */
 class DictionaryManager(private val root: File) : LookupEngine {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     private val lock = Any()
+    private val importLock = Any()
     private val sessions = HashMap<Profile, Long>()
     private val dirty = HashSet<Profile>(Profile.entries)
 
@@ -65,7 +70,7 @@ class DictionaryManager(private val root: File) : LookupEngine {
     }
 
     /** Imports one Yomitan zip. Re-importing a dictionary with the same title replaces it. */
-    fun import(p: Profile, input: InputStream): InstalledDictionary = synchronized(lock) {
+    fun import(p: Profile, input: InputStream): InstalledDictionary = synchronized(importLock) {
         val dir = profileDir(p)
         val id = UUID.randomUUID().toString()
         val zip = File(dir, ".import-$id.zip")
@@ -79,17 +84,19 @@ class DictionaryManager(private val root: File) : LookupEngine {
             if (r.termCount + r.freqCount + r.pitchCount + r.kanjiCount == 0L) {
                 throw DictionaryImportException("The dictionary had no terms, frequencies, pitch or kanji.")
             }
-            val existing = list(p)
-            val replaced = existing.firstOrNull { it.title == r.title }
-            val target = File(dir, replaced?.dir ?: safeName(r.title, existing.map { it.dir }.toSet()))
-            target.deleteRecursively()
-            if (!produced.renameTo(target)) {
-                produced.copyRecursively(target, overwrite = true)
+            synchronized(lock) {
+                val existing = list(p)
+                val replaced = existing.firstOrNull { it.title == r.title }
+                val target = File(dir, replaced?.dir ?: safeName(r.title, existing.map { it.dir }.toSet()))
+                target.deleteRecursively()
+                if (!produced.renameTo(target)) {
+                    produced.copyRecursively(target, overwrite = true)
+                }
+                val entry = InstalledDictionary(target.name, r.title, r.termCount, r.freqCount, r.pitchCount, r.kanjiCount,
+                    enabled = replaced?.enabled ?: true, order = replaced?.order ?: existing.size)
+                save(p, existing.filterNot { it.title == r.title } + entry)
+                entry
             }
-            val entry = InstalledDictionary(target.name, r.title, r.termCount, r.freqCount, r.pitchCount, r.kanjiCount,
-                enabled = replaced?.enabled ?: true, order = replaced?.order ?: existing.size)
-            save(p, existing.filterNot { it.title == r.title } + entry)
-            entry
         } finally {
             zip.delete()
             staging.deleteRecursively()

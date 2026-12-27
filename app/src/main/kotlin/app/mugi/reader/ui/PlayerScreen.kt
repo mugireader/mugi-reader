@@ -76,6 +76,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -110,12 +114,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.mugi.reader.container
 import app.mugi.reader.core.GestureInterpreter
+import app.mugi.reader.core.LanguageResolver
 import app.mugi.reader.core.LookupText
 import app.mugi.reader.core.PlayerIntent
 import app.mugi.reader.core.PopupHtml
 import app.mugi.reader.core.Profile
 import app.mugi.reader.core.SubOffset
 import app.mugi.reader.core.TimeFormat
+import app.mugi.reader.data.LookupStyle
 import app.mugi.reader.data.SubFont
 import app.mugi.reader.player.Flash
 import app.mugi.reader.player.MpvSurface
@@ -157,6 +163,19 @@ private class CueHit {
         }
         return null
     }
+
+    /**
+     * Where the popup should sit for character [i], in root pixels: horizontally on the character, vertically
+     * clear of the whole subtitle block so no line of the cue is covered.
+     */
+    fun boxInRoot(i: Int): androidx.compose.ui.geometry.Rect? {
+        val l = layout ?: return null
+        val c = coords ?: return null
+        if (!c.isAttached || i !in text.indices) return null
+        val origin = c.localToRoot(Offset.Zero)
+        val b = l.getBoundingBox(i).translate(origin)
+        return androidx.compose.ui.geometry.Rect(b.left, origin.y, b.right, origin.y + l.size.height)
+    }
 }
 
 @Composable
@@ -173,6 +192,7 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
     var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var sheet by remember { mutableStateOf(Sheet.None) }
     val cueHit = remember { CueHit() }
+    val topHit = remember { CueHit() }
     val activity = context as? Activity
 
     // Immersive, screen on, landscape by default while playing (design §6).
@@ -196,8 +216,8 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
 
     val pickSub = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) controller.addSubtitleFile(uri) }
 
-    LaunchedEffect(controlsVisible, lastInteraction, state.paused, sheet) {
-        if (controlsVisible && !state.paused && sheet == Sheet.None) { delay(3500); controlsVisible = false }
+    LaunchedEffect(controlsVisible, lastInteraction, state.paused, sheet, state.popup == null) {
+        if (controlsVisible && !state.paused && sheet == Sheet.None && state.popup == null) { delay(3500); controlsVisible = false }
     }
 
     BackHandler {
@@ -253,10 +273,14 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
                     if (abs(total.x) < viewConfig.touchSlop && abs(total.y) < viewConfig.touchSlop) {
                         if (s.popup != null) { controller.dismissPopup(); return@awaitEachGesture }
                         if (sheet != Sheet.None) { sheet = Sheet.None; return@awaitEachGesture }
+                        // The scanned line wins; the second line is scannable when it has a dictionary (FR-10).
                         val idx = cueHit.charAt(down.position)
-                        val lookupText = idx?.let { LookupText.from(cueHit.text, it) }
+                        val topIdx = if (idx == null && controller.secondaryProfile() != null) topHit.charAt(down.position) else null
+                        val hit = if (idx != null) cueHit else topHit
+                        val at = idx ?: topIdx
+                        val lookupText = at?.let { LookupText.from(hit.text, it) }
                         when (val i = GestureInterpreter.tap(down.position.x, size.width.toFloat(), currentZones, lookupText)) {
-                            is PlayerIntent.Scan -> controller.scan(i.text, cueHit.text, idx!!)
+                            is PlayerIntent.Scan -> controller.scan(i.text, hit.text, at!!, secondary = idx == null, anchor = hit.boxInRoot(at))
                             PlayerIntent.ToggleControls -> { controlsVisible = !controlsVisible; lastInteraction = System.currentTimeMillis() }
                             PlayerIntent.None -> Unit
                             else -> controller.onIntent(i)
@@ -270,7 +294,8 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
         )
 
         // Cue overlay (FR-04, FR-10).
-        CueOverlay(state, settings.subSize, settings.subFont, settings.subBottom, settings.subBackdrop, controlsVisible, cueHit)
+        val panelStyle = settings.lookupStyle == LookupStyle.Panel
+        CueOverlay(state, settings.subSize, settings.subFont, settings.subBottom, settings.subBackdrop, controlsVisible, cueHit, topHit, settings.secondaryOnTop, panelStyle)
 
         FlashFeedback(state.flash)
 
@@ -284,7 +309,7 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
             }
         }
 
-        AnimatedVisibility(controlsVisible && state.popup == null, enter = fadeIn(tween(180)), exit = fadeOut(tween(220))) {
+        AnimatedVisibility(controlsVisible && (state.popup == null || !panelStyle), enter = fadeIn(tween(180)), exit = fadeOut(tween(220))) {
             Controls(
                 state, back = back,
                 onPlayPause = { controller.togglePause(); lastInteraction = System.currentTimeMillis() },
@@ -320,7 +345,8 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
         }
         SidePanel(sheet == Sheet.Timing, onClose = { sheet = Sheet.None }) { TimingPanel(state, controller) }
 
-        LookupPanel(state.popup, settings.subFont, onClose = controller::dismissPopup)
+        if (panelStyle || state.popup?.anchor == null) LookupPanel(state.popup, settings.subFont, onClose = controller::dismissPopup)
+        else WordPopup(state.popup)
 
         state.error?.let { e ->
             Box(Modifier.fillMaxSize().background(Mugi.Scrim), contentAlignment = Alignment.Center) {
@@ -335,32 +361,50 @@ private fun subFamily(font: SubFont, custom: File?): FontFamily =
     else if (font == SubFont.Serif) FontFamily.Serif else FontFamily.SansSerif
 
 @Composable
-private fun CueOverlay(s: PlayerUiState, size: Float, font: SubFont, bottom: Float, backdrop: Boolean, controlsVisible: Boolean, hit: CueHit) {
+private fun CueOverlay(s: PlayerUiState, size: Float, font: SubFont, bottom: Float, backdrop: Boolean, controlsVisible: Boolean, hit: CueHit, topHit: CueHit, secondaryOnTop: Boolean, panelStyle: Boolean) {
     val context = LocalContext.current
     val family = remember(font) { subFamily(font, File(context.filesDir, "fonts/subtitle.ttf").takeIf { it.exists() }) }
     val text = s.cue
     hit.text = text
-    val matched = s.popup?.takeIf { it.cueText == text }?.let { p ->
+    topHit.text = s.secondaryCue
+    fun matchedIn(line: String, secondary: Boolean) = s.popup?.takeIf { it.cueText == line && it.secondary == secondary }?.let { p ->
         val len = p.entries?.firstOrNull()?.matched?.length ?: 1
-        p.tapIndex until (p.tapIndex + len).coerceAtMost(text.length)
+        p.tapIndex until (p.tapIndex + len).coerceAtMost(line.length)
     }
+    val matched = matchedIn(text, false)
+    val secondaryFamily = if (LanguageResolver.profileFor(s.tracks.firstOrNull { it.id == s.secondarySid && it.type == "sub" }?.lang) != null) family else FontFamily.SansSerif
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val lift = if (controlsVisible && s.popup == null) 116.dp else 0.dp
+        // The line never moves while a word is looked up (popup style keeps the controls as they were).
+        val lift = if (controlsVisible && (s.popup == null || !panelStyle)) 116.dp else 0.dp
         // In landscape the lookup panel takes the right 46 %: keep the line readable to its left.
-        val panelInset = if (s.popup != null && maxWidth > maxHeight) minOf(maxWidth * 0.46f, 520.dp) else 0.dp
+        // Only the side panel pushes the line aside; the popup style never moves the subtitles.
+        val panelInset = if (panelStyle && s.popup != null && maxWidth > maxHeight) minOf(maxWidth * 0.46f, 520.dp) else 0.dp
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(end = panelInset).padding(bottom = maxHeight * bottom + lift).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (s.secondaryCue.isNotBlank()) {
-                OutlinedText(s.secondaryCue, (size * 0.62f).sp, FontFamily.SansSerif,
-                    Modifier.padding(bottom = 6.dp).alpha(0.9f).testTag("secondary-cue").semantics { contentDescription = "secondary:${s.secondaryCue}" }, backdrop, null, null)
+            if (s.secondaryCue.isNotBlank() && !secondaryOnTop) {
+                OutlinedText(s.secondaryCue, (size * 0.62f).sp, secondaryFamily,
+                    Modifier.padding(bottom = 6.dp).alpha(0.9f).testTag("secondary-cue").semantics { contentDescription = "secondary:${s.secondaryCue}" }, backdrop, matchedIn(s.secondaryCue, true), topHit)
             }
             if (text.isNotBlank()) {
                 OutlinedText(text, size.sp, family, Modifier.testTag("cue").semantics { contentDescription = "cue:$text" }, backdrop, matched, hit)
             } else {
                 hit.layout = null
             }
+        }
+        // Second line at the top (FR-10), below the top bar while the controls show.
+        if (secondaryOnTop) {
+            if (s.secondaryCue.isNotBlank()) {
+                val topLift = if (controlsVisible && (s.popup == null || !panelStyle)) 72.dp else 0.dp
+                val panelInset = if (panelStyle && s.popup != null && maxWidth > maxHeight) minOf(maxWidth * 0.46f, 520.dp) else 0.dp
+                Box(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(end = panelInset)
+                    .windowInsetsPadding(WindowInsets.safeDrawing).padding(top = maxHeight * 0.04f + topLift).padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.TopCenter) {
+                    OutlinedText(s.secondaryCue, (size * 0.72f).sp, secondaryFamily,
+                        Modifier.alpha(0.92f).testTag("secondary-cue").semantics { contentDescription = "secondary:${s.secondaryCue}" }, backdrop, matchedIn(s.secondaryCue, true), topHit)
+                }
+            } else topHit.layout = null
         }
     }
 }
@@ -501,11 +545,11 @@ private fun TracksPanel(s: PlayerUiState, c: PlayerController, onAddFile: () -> 
         item { Text("Tracks", style = Type.title, color = Mugi.Fg, modifier = Modifier.padding(vertical = 8.dp)) }
         item { SectionLabel("Subtitles · scanned") }
         item { TrackRow("Off", "", s.sid <= 0) { c.selectSub(-1) } }
-        items(subs, key = { "p${it.id}" }) { t -> TrackRow(t.label, t.detail, t.id == s.sid, enabled = !t.isImage) { c.selectSub(t.id) } }
+        items(subs, key = { "p${it.id}" }) { t -> TrackRow(t.label, t.detail, t.id == s.sid, enabled = !t.isImage, tag = "track-p-${t.label}") { c.selectSub(t.id) } }
         item { SecondaryButton("Load subtitle file", Icons.Outlined.NoteAdd, Modifier.fillMaxWidth().padding(top = 8.dp), onClick = onAddFile) }
         item { SectionLabel("Second line · not scanned") }
-        item { TrackRow("Off", "", s.secondarySid <= 0) { c.selectSecondary(-1) } }
-        items(subs.filter { !it.isImage }, key = { "s${it.id}" }) { t -> TrackRow(t.label, t.detail, t.id == s.secondarySid) { c.selectSecondary(t.id) } }
+        item { TrackRow("Off", "", s.secondarySid <= 0, tag = "track-s-off") { c.selectSecondary(-1) } }
+        items(subs.filter { !it.isImage }, key = { "s${it.id}" }) { t -> TrackRow(t.label, t.detail, t.id == s.secondarySid, tag = "track-s-${t.label}") { c.selectSecondary(t.id) } }
         if (audio.size > 1) {
             item { SectionLabel("Audio") }
             items(audio, key = { "a${it.id}" }) { t -> TrackRow(t.label, t.codec?.uppercase() ?: "", t.id == s.aid, icon = true) { c.selectAudio(t.id) } }
@@ -525,8 +569,8 @@ private fun TracksPanel(s: PlayerUiState, c: PlayerController, onAddFile: () -> 
 }
 
 @Composable
-private fun TrackRow(title: String, detail: String, selected: Boolean, enabled: Boolean = true, icon: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (selected) Mugi.Surface2 else Color.Transparent)
+private fun TrackRow(title: String, detail: String, selected: Boolean, enabled: Boolean = true, icon: Boolean = false, tag: String = "", onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().testTag(tag).clip(RoundedCornerShape(10.dp)).background(if (selected) Mugi.Surface2 else Color.Transparent)
         .pressable(onClick, enabled = enabled).padding(horizontal = 12.dp, vertical = 10.dp).alpha(if (enabled) 1f else 0.45f),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(16.dp).clip(CircleShape).border(1.5.dp, if (selected) Mugi.Accent else Mugi.Input, CircleShape), contentAlignment = Alignment.Center) {
@@ -617,10 +661,11 @@ private fun LookupPanel(popup: Popup?, font: SubFont, onClose: () -> Unit) {
 }
 
 @Composable
-private fun GlossaryWebView(html: String, modifier: Modifier) {
+private fun GlossaryWebView(html: String, modifier: Modifier, wrapHeight: Boolean = false) {
     AndroidView(
         factory = { ctx ->
             android.webkit.WebView(ctx).apply {
+                if (wrapHeight) layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
                 setBackgroundColor(android.graphics.Color.parseColor("#141414"))
                 settings.javaScriptEnabled = false
                 settings.allowFileAccess = false
@@ -634,3 +679,65 @@ private fun GlossaryWebView(html: String, modifier: Modifier) {
     )
 }
 
+
+/**
+ * Default lookup style (FR-05): a compact card right above or below the tapped word, like Yomitan's popup.
+ * It sizes to its content up to a cap. The subtitles stay where they are; a tap anywhere else closes it.
+ */
+@Composable
+private fun WordPopup(popup: Popup?) {
+    val p = popup ?: return
+    val anchor = p.anchor ?: return
+    val app = LocalContext.current.container
+    val density = LocalDensity.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    val w = constraints.maxWidth.toFloat()
+                    val h = constraints.maxHeight.toFloat()
+                    val margin = 12.dp.toPx()
+                    val gap = 8.dp.toPx()
+                    val cardW = minOf(340.dp.toPx(), w - 2 * margin)
+                    val above = anchor.top - gap - margin
+                    val below = h - anchor.bottom - gap - margin
+                    val room = maxOf(above, below)
+                    val maxH = minOf(260.dp.toPx(), room).coerceAtLeast(80.dp.toPx())
+                    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints(
+                        minWidth = cardW.toInt(), maxWidth = cardW.toInt(), minHeight = 0, maxHeight = maxH.toInt()))
+                    val placeAbove = above >= placeable.height || above >= below
+                    val x = (anchor.center.x - cardW / 2).coerceIn(margin, w - cardW - margin)
+                    val y = if (placeAbove) anchor.top - gap - placeable.height else anchor.bottom + gap
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.toInt(), y.toInt()) }
+                }
+                .androidxShadow(shape)
+                .clip(shape).background(Mugi.Surface).border(1.dp, Mugi.Input, shape)
+                .testTag("word-popup")
+                .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } },
+        ) {
+            val entries = p.entries
+            when {
+                entries == null -> Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Mugi.Accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                }
+                entries.isEmpty() -> Box(Modifier.fillMaxWidth().padding(16.dp).testTag("lookup-empty"), contentAlignment = Alignment.Center) {
+                    val none = Profile.entries.none { app.dictionaries.list(it).isNotEmpty() }
+                    Text(if (none) "No dictionaries yet. Import them from Home → Dictionaries." else "No results for “${p.query.take(6)}”",
+                        style = Type.small, color = Mugi.Muted, textAlign = TextAlign.Center)
+                }
+                else -> {
+                    var css by remember(p.profile) { mutableStateOf<String?>(null) }
+                    LaunchedEffect(p.profile) { css = withContext(Dispatchers.Default) { runCatching { app.dictionaries.styles(p.profile) }.getOrDefault("") } }
+                    val html = remember(entries, css) { PopupHtml.document(entries, css ?: "", p.profile, fontSizePx = 14, compact = true) }
+                    Box(Modifier.fillMaxWidth().semantics { contentDescription = "headword:" + entries.first().expression }.testTag("lookup-result")) {
+                        GlossaryWebView(html, Modifier.fillMaxWidth().heightIn(min = 56.dp), wrapHeight = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.androidxShadow(shape: androidx.compose.ui.graphics.Shape) =
+    this.then(Modifier.shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black))
