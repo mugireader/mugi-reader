@@ -5,7 +5,7 @@ Mugi Reader becomes an all-in-one immersion app: video, books and manga, all sca
 | Order | Spec | What | Status |
 | --- | --- | --- | --- |
 | 1 | 001 | Video player with subtitle scanning and cue navigation | built |
-| 2 | 002 | Compact dictionary style (Zhongwen look, tone-colored pinyin) | requirements drafted |
+| 2 | 002 | Compact dictionary style (Zhongwen look, tone-colored pinyin) | requirements approved, design next |
 | 3 | 003 | EPUB reader, like Hoshi Reader | not started |
 | 4 | 004 | Manga reader, like Tachiyomi (Mihon) | not started |
 | later | | Network sources (SMB), Anki export | backlog |
