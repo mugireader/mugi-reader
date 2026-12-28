@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mugi.reader.container
 import app.mugi.reader.data.Settings
+import app.mugi.reader.core.DictStyle
+import app.mugi.reader.core.TonePalette
 import app.mugi.reader.data.LookupStyle
 import app.mugi.reader.data.SubFont
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,29 @@ fun SettingsScreen(back: () -> Unit) {
                             MugiSwitch(s.pauseOnScan) { v -> set { it.copy(pauseOnScan = v) } }
                         }
                     }
+
+                    SectionLabel("Dictionary")
+                    Card(padding = PaddingValues(0.dp)) {
+                        Column {
+                            Box(Modifier.padding(12.dp)) {
+                                Segmented(DictStyle.entries.map { it.label }, s.dictStyle.ordinal) { i -> set { it.copy(dictStyle = DictStyle.entries[i]) } }
+                            }
+                            Divider()
+                            Box(Modifier.padding(12.dp)) {
+                                Segmented(TonePalette.entries.map { it.label }, s.tonePalette.ordinal) { i -> set { it.copy(tonePalette = TonePalette.entries[i]) } }
+                            }
+                            Divider()
+                            SettingRow("OLED black", "Pure black popup background. Off: the app's near-black.", Modifier.testTag("row-oled"), onClick = { set { it.copy(oled = !it.oled) } }) {
+                                MugiSwitch(s.oled) { v -> set { it.copy(oled = v) } }
+                            }
+                            Divider()
+                            SettingRow("Color hanzi by tone", "Chinese only. Off: one color, tone colors on the pinyin.", Modifier.testTag("row-hanzi-tones"), onClick = { set { it.copy(hanziTones = !it.hanziTones) } }) {
+                                MugiSwitch(s.hanziTones) { v -> set { it.copy(hanziTones = v) } }
+                            }
+                        }
+                    }
+                    Text("Compact shows each entry on one line of glosses, like Zhongwen. Card shows the full dictionary entry. The tone palette colors Chinese pinyin: Standard or Pleco.",
+                        style = Type.small, color = Mugi.Muted, modifier = Modifier.padding(top = 10.dp))
 
                     SectionLabel("Subtitles")
                     SubtitlePreview(s, fontFile.takeIf { it.exists() }, fontVersion)

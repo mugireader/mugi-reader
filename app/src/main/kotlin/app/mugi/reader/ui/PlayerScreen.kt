@@ -118,6 +118,7 @@ import app.mugi.reader.core.LanguageResolver
 import app.mugi.reader.core.LookupText
 import app.mugi.reader.core.PlayerIntent
 import app.mugi.reader.core.PopupHtml
+import app.mugi.reader.core.PopupOptions
 import app.mugi.reader.core.Profile
 import app.mugi.reader.core.SubOffset
 import app.mugi.reader.core.TimeFormat
@@ -613,6 +614,7 @@ private fun TimingPanel(s: PlayerUiState, c: PlayerController) {
 private fun LookupPanel(popup: Popup?, font: SubFont, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = context.container
+    val opts: PopupOptions = app.settings.collectAsState().value.popupOptions
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         AnimatedVisibility(
@@ -625,7 +627,7 @@ private fun LookupPanel(popup: Popup?, font: SubFont, onClose: () -> Unit) {
                 val shape = if (landscape) RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp) else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
                 Column(
                     (if (landscape) Modifier.fillMaxHeight().fillMaxWidth(0.46f).widthIn(max = 520.dp) else Modifier.fillMaxWidth().fillMaxHeight(0.55f))
-                        .clip(shape).background(Mugi.Surface).border(1.dp, Mugi.Border, shape)
+                        .clip(shape).background(if (opts.oled) Color.Black else Mugi.Surface).border(1.dp, Mugi.Border, shape)
                         .windowInsetsPadding(WindowInsets.navigationBars).testTag("lookup-panel")
                         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } },
                 ) {
@@ -648,9 +650,9 @@ private fun LookupPanel(popup: Popup?, font: SubFont, onClose: () -> Unit) {
                         else -> {
                             var css by remember(p.profile) { mutableStateOf<String?>(null) }
                             LaunchedEffect(p.profile) { css = withContext(Dispatchers.Default) { runCatching { app.dictionaries.styles(p.profile) }.getOrDefault("") } }
-                            val html = remember(entries, css) { PopupHtml.document(entries, css ?: "", p.profile) }
+                            val html = remember(entries, css, opts) { PopupHtml.document(entries, css ?: "", p.profile, options = opts) }
                             Box(Modifier.semantics { contentDescription = "headword:" + entries.first().expression }.testTag("lookup-result")) {
-                                GlossaryWebView(html, Modifier.fillMaxSize())
+                                GlossaryWebView(html, Modifier.fillMaxSize(), background = opts.background)
                             }
                         }
                     }
@@ -661,12 +663,12 @@ private fun LookupPanel(popup: Popup?, font: SubFont, onClose: () -> Unit) {
 }
 
 @Composable
-private fun GlossaryWebView(html: String, modifier: Modifier, wrapHeight: Boolean = false) {
+private fun GlossaryWebView(html: String, modifier: Modifier, wrapHeight: Boolean = false, background: String = "#141414") {
     AndroidView(
         factory = { ctx ->
             android.webkit.WebView(ctx).apply {
                 if (wrapHeight) layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
-                setBackgroundColor(android.graphics.Color.parseColor("#141414"))
+                setBackgroundColor(android.graphics.Color.parseColor(background))
                 settings.javaScriptEnabled = false
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
@@ -674,7 +676,7 @@ private fun GlossaryWebView(html: String, modifier: Modifier, wrapHeight: Boolea
                 isVerticalScrollBarEnabled = false
             }
         },
-        update = { it.loadDataWithBaseURL(null, html, "text/html", "utf-8", null) },
+        update = { it.setBackgroundColor(android.graphics.Color.parseColor(background)); it.loadDataWithBaseURL(null, html, "text/html", "utf-8", null) },
         modifier = modifier,
     )
 }
@@ -689,6 +691,7 @@ private fun WordPopup(popup: Popup?) {
     val p = popup ?: return
     val anchor = p.anchor ?: return
     val app = LocalContext.current.container
+    val opts: PopupOptions = app.settings.collectAsState().value.popupOptions
     val density = LocalDensity.current
     val shape = RoundedCornerShape(14.dp)
     Box(Modifier.fillMaxSize()) {
@@ -712,7 +715,7 @@ private fun WordPopup(popup: Popup?) {
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(x.toInt(), y.toInt()) }
                 }
                 .androidxShadow(shape)
-                .clip(shape).background(Mugi.Surface).border(1.dp, Mugi.Input, shape)
+                .clip(shape).background(if (opts.oled) Color.Black else Mugi.Surface).border(1.dp, Mugi.Input, shape)
                 .testTag("word-popup")
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(false) } },
         ) {
@@ -729,9 +732,9 @@ private fun WordPopup(popup: Popup?) {
                 else -> {
                     var css by remember(p.profile) { mutableStateOf<String?>(null) }
                     LaunchedEffect(p.profile) { css = withContext(Dispatchers.Default) { runCatching { app.dictionaries.styles(p.profile) }.getOrDefault("") } }
-                    val html = remember(entries, css) { PopupHtml.document(entries, css ?: "", p.profile, fontSizePx = 14, compact = true) }
+                    val html = remember(entries, css, opts) { PopupHtml.document(entries, css ?: "", p.profile, fontSizePx = 14, tight = true, options = opts) }
                     Box(Modifier.fillMaxWidth().semantics { contentDescription = "headword:" + entries.first().expression }.testTag("lookup-result")) {
-                        GlossaryWebView(html, Modifier.fillMaxWidth().heightIn(min = 56.dp), wrapHeight = true)
+                        GlossaryWebView(html, Modifier.fillMaxWidth().heightIn(min = 56.dp), wrapHeight = true, background = opts.background)
                     }
                 }
             }

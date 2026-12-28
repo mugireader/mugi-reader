@@ -145,7 +145,7 @@ fun DictionariesScreen(back: () -> Unit) {
                             scope.launch {
                                 val p = profile
                                 val html = withContext(Dispatchers.Default) {
-                                    if (q.isBlank()) null else runCatching { PopupHtml.document(EntryGrouping.group(app.dictionaries.lookup(p, q)), app.dictionaries.styles(p), p) }.getOrNull()
+                                    if (q.isBlank()) null else runCatching { PopupHtml.document(EntryGrouping.group(app.dictionaries.lookup(p, q)), app.dictionaries.styles(p), p, options = app.settings.value.popupOptions) }.getOrNull()
                                 }
                                 if (query == q) preview = html
                             }

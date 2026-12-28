@@ -128,4 +128,86 @@ object Glossary {
         sb.append("</").append(htmlTag).append('>')
         if (tag == "table") sb.append("</div>")
     }
+
+    // ---- Compact style (spec 002) ----
+
+    private fun isGlossList(node: JsonObject): Boolean {
+        val data = node["data"] as? JsonObject ?: return false
+        return (data["content"] as? JsonPrimitive)?.contentOrNull == "glossary" ||
+            (data["cccedict"] as? JsonPrimitive)?.contentOrNull == "definition"
+    }
+
+    private fun children(node: JsonElement?): List<JsonElement> = when (node) {
+        null, is JsonNull -> emptyList()
+        is JsonArray -> node
+        else -> listOf(node)
+    }
+
+    /** Plain text of a node. Ruby readings (`rt`, `rp`) and images are left out. */
+    private fun text(node: JsonElement?, sb: StringBuilder) {
+        when (node) {
+            null, is JsonNull -> Unit
+            is JsonPrimitive -> node.contentOrNull?.let { sb.append(it) }
+            is JsonArray -> node.forEach { text(it, sb) }
+            is JsonObject -> {
+                when ((node["tag"] as? JsonPrimitive)?.contentOrNull) {
+                    "rt", "rp", "img" -> return
+                    "br" -> { sb.append(' '); return }
+                }
+                if ((node["type"] as? JsonPrimitive)?.contentOrNull == "text") { (node["text"] as? JsonPrimitive)?.contentOrNull?.let { sb.append(it) }; return }
+                text(node["content"], sb)
+            }
+        }
+    }
+
+    private fun textOf(node: JsonElement?): String = StringBuilder().also { text(node, it) }.toString().replace(Regex("\\s+"), " ").trim()
+
+    private fun collectGlosses(node: JsonElement?, out: MutableList<String>) {
+        when (node) {
+            null, is JsonNull, is JsonPrimitive -> Unit
+            is JsonArray -> node.forEach { collectGlosses(it, out) }
+            is JsonObject -> {
+                if (isGlossList(node)) {
+                    children(node["content"]).forEach { li ->
+                        val t = textOf(if (li is JsonObject && (li["tag"] as? JsonPrimitive)?.contentOrNull == "li") li["content"] else li)
+                        if (t.isNotEmpty()) out.add(t)
+                    }
+                } else collectGlosses(node["content"], out)
+            }
+        }
+    }
+
+    /**
+     * The gloss texts of a glossary, for the Compact style (FR-07). Structured content gives the items of its
+     * gloss lists (Jitendex `data.content=glossary`, CC-CEDICT `data.cccedict=definition`) and drops tags,
+     * examples and notes. A glossary without such lists gives one gloss per string, or its whole text.
+     */
+    fun flatten(raw: String): List<String> {
+        val trimmed = raw.trim()
+        val looksLikeJson = trimmed.firstOrNull() in setOf('[', '{', '"')
+        val element = (if (looksLikeJson) runCatching { json.parseToJsonElement(trimmed) }.getOrNull() else null)
+            ?: return if (trimmed.isEmpty()) emptyList() else listOf(trimmed.replace(Regex("\\s+"), " "))
+        val out = ArrayList<String>()
+        for (item in children(element)) {
+            if (item is JsonPrimitive) { textOf(item).takeIf { it.isNotEmpty() }?.let(out::add); continue }
+            val found = ArrayList<String>()
+            collectGlosses(item, found)
+            if (found.isEmpty()) textOf(item).takeIf { it.isNotEmpty() }?.let(out::add) else out.addAll(found)
+        }
+        return out
+    }
+
+    /** True when the glossary carries a CC-CEDICT headword record (`headword-simp` or `headword-trad`). */
+    fun hasHeadword(raw: String): Boolean = raw.contains("headword-simp") || raw.contains("headword-trad")
+
+    /** CC-CEDICT: the traditional headword from `data.cccedict=headword-trad` (FR-04), or null. */
+    fun traditionalForm(raw: String): String? {
+        val element = runCatching { json.parseToJsonElement(raw.trim()) }.getOrNull() ?: return null
+        fun find(n: JsonElement?): String? = when (n) {
+            is JsonArray -> n.firstNotNullOfOrNull { find(it) }
+            is JsonObject -> if (((n["data"] as? JsonObject)?.get("cccedict") as? JsonPrimitive)?.contentOrNull == "headword-trad") textOf(n["content"]).ifEmpty { null } else find(n["content"])
+            else -> null
+        }
+        return find(element)
+    }
 }

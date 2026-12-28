@@ -7,8 +7,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.mugi.reader.core.DictStyle
+import app.mugi.reader.core.PopupOptions
 import app.mugi.reader.core.Profile
 import app.mugi.reader.core.TapZoneConfig
+import app.mugi.reader.core.TonePalette
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +41,14 @@ data class Settings(
     /** Dual subtitles (FR-10): the second line at the top of the screen, like the owner's mpv dual-subs.lua. */
     val secondaryOnTop: Boolean = true,
     val lookupStyle: LookupStyle = LookupStyle.Popup,
+    /** How an entry is drawn (spec 002 FR-01, D-01): Compact by default. */
+    val dictStyle: DictStyle = DictStyle.Compact,
+    val tonePalette: TonePalette = TonePalette.Standard,
+    /** Pure black popup background (spec 002 FR-08). */
+    val oled: Boolean = false,
+    val hanziTones: Boolean = false,
 ) {
+    val popupOptions: PopupOptions get() = PopupOptions(dictStyle, tonePalette, oled, hanziTones)
     val zones: TapZoneConfig get() = TapZoneConfig(zoneLeft, zoneRight)
 }
 
@@ -56,6 +66,10 @@ class SettingsStore(private val context: Context) {
         val hw = booleanPreferencesKey("hwdec")
         val top = booleanPreferencesKey("secondary_top")
         val style = stringPreferencesKey("lookup_style")
+        val dictStyle = stringPreferencesKey("dict_style")
+        val palette = stringPreferencesKey("tone_palette")
+        val oled = booleanPreferencesKey("oled")
+        val hanziTones = booleanPreferencesKey("hanzi_tones")
     }
 
     val flow: Flow<Settings> = context.settingsStore.data.map { p -> p.toSettings() }
@@ -72,6 +86,10 @@ class SettingsStore(private val context: Context) {
         hwdec = this[K.hw] ?: true,
         secondaryOnTop = this[K.top] ?: true,
         lookupStyle = this[K.style]?.let { runCatching { LookupStyle.valueOf(it) }.getOrNull() } ?: LookupStyle.Popup,
+        dictStyle = this[K.dictStyle]?.let { runCatching { DictStyle.valueOf(it) }.getOrNull() } ?: DictStyle.Compact,
+        tonePalette = this[K.palette]?.let { runCatching { TonePalette.valueOf(it) }.getOrNull() } ?: TonePalette.Standard,
+        oled = this[K.oled] ?: false,
+        hanziTones = this[K.hanziTones] ?: false,
     )
 
     suspend fun update(f: (Settings) -> Settings) {
@@ -88,6 +106,10 @@ class SettingsStore(private val context: Context) {
             p[K.hw] = n.hwdec
             p[K.top] = n.secondaryOnTop
             p[K.style] = n.lookupStyle.name
+            p[K.dictStyle] = n.dictStyle.name
+            p[K.palette] = n.tonePalette.name
+            p[K.oled] = n.oled
+            p[K.hanziTones] = n.hanziTones
         }
     }
 }

@@ -2,6 +2,7 @@ package app.mugi.reader.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,5 +41,41 @@ class GlossaryTest {
             "<span class=\"structured-content\"><div class=\"gloss-sc-div\" data-sc-sense-number=\"1\">x</div></span>",
             Glossary.toHtml("""[{"type":"structured-content","content":{"tag":"div","data":{"senseNumber":"1"},"content":"x"}}]"""),
         )
+    }
+}
+
+class GlossaryFlattenTest {
+    // Shapes copied from the real dictionaries (term_bank JSON), shortened.
+    private val jitendex = """[{"type":"structured-content","content":[{"tag":"ul","lang":"ja","data":{"content":"sense-groups"},"content":{"tag":"li","data":{"content":"sense-group"},"content":[
+      {"tag":"span","title":"Ichidan verb","data":{"class":"tag","code":"v1","content":"part-of-speech-info"},"content":"1-dan"},
+      {"tag":"ol","content":[
+        {"tag":"li","data":{"content":"sense"},"content":[
+          {"tag":"ul","data":{"content":"glossary"},"content":{"tag":"li","content":"to eat"}},
+          {"tag":"div","data":{"content":"extra-info"},"content":{"tag":"div","content":{"tag":"div","data":{"class":"extra-box","content":"example-sentence"},"content":[{"tag":"span","lang":"en","content":"You should eat more fruit."}]}}}]},
+        {"tag":"li","data":{"content":"sense"},"content":[
+          {"tag":"ul","data":{"content":"glossary"},"content":[{"tag":"li","content":"to live on (e.g. a salary)"},{"tag":"li","content":"to live off"}]}]}]}]}}]}]"""
+
+    private val cedict = """[{"type":"structured-content","content":[{"tag":"div","lang":"en","content":[
+      {"tag":"div","data":{"cccedict":"headword"},"content":["【",[{"tag":"span","content":"詳細","lang":"zh-Hant","data":{"cccedict":"headword-trad"}},"・",{"tag":"span","content":"详细","lang":"zh-Hans","data":{"cccedict":"headword-simp"}}],"】"]},
+      {"tag":"ul","data":{"cccedict":"definition"},"content":[{"tag":"li","content":["detailed"]},{"tag":"li","content":["in detail"]},{"tag":"li","content":[{"tag":"span","content":"(bound form)","data":{"cccedict":"usage-label"}}," ","minute"]}]}]}]}]"""
+
+    @Test fun `FR-07 Jitendex flattens to gloss texts only, no tags and no examples`() {
+        assertEquals(listOf("to eat", "to live on (e.g. a salary)", "to live off"), Glossary.flatten(jitendex))
+    }
+
+    @Test fun `FR-07 CC-CEDICT flattens its definition list and skips the headword`() {
+        assertEquals(listOf("detailed", "in detail", "(bound form) minute"), Glossary.flatten(cedict))
+    }
+
+    @Test fun `FR-07 plain string glossaries give one gloss per string`() {
+        assertEquals(listOf("to eat", "to consume"), Glossary.flatten("""["to eat","to consume"]"""))
+        assertEquals(listOf("not json"), Glossary.flatten("not json"))
+        assertEquals(emptyList<String>(), Glossary.flatten("[]"))
+    }
+
+    @Test fun `FR-04 traditional form comes from the headword-trad span`() {
+        assertEquals("詳細", Glossary.traditionalForm(cedict))
+        assertNull(Glossary.traditionalForm("""["to eat"]"""))
+        assertNull(Glossary.traditionalForm(jitendex))
     }
 }
