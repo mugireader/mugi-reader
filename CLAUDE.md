@@ -1,6 +1,6 @@
 # Mugi Reader
 
-Android app (Mugi Reader) to watch dramas and anime in an mpv-based player and scan subtitle text with a Yomitan-style dictionary, in the style of the open-source Hoshi Reader. First project of the `milk` organization (language-learning tools). See `README.md` and `docs/`.
+Android all-in-one immersion app (Mugi Reader): an mpv-based video player with scannable subtitles today, then an EPUB reader like Hoshi Reader and a manga reader like Tachiyomi, all using the same Yomitan dictionaries. Order and notes: `docs/roadmap.md`. First project of the `milk` organization (language-learning tools). See `README.md` and `docs/`.
 
 ## How we work: spec-driven development
 

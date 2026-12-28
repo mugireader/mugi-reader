@@ -2,6 +2,8 @@
 
 Android player for dramas and anime with subtitles you can scan. Video plays through mpv (libmpv), the current line is drawn as text, and tapping a word looks it up in your Yomitan dictionaries with Hoshi Reader's engine. Japanese and Chinese each have their own dictionary set.
 
+Next: an EPUB reader and a manga reader in the same app (`docs/roadmap.md`).
+
 Part of the **milk** organization (tools for language learning). GPL-3.0-or-later.
 
 ## Using it
