@@ -1,6 +1,6 @@
 # 002 Compact dictionary style (Zhongwen look, tone colors)
 
-Status: requirements approved by the owner, 2026-12-27 (grill answers D-01 to D-04). Next: design. Not started in code.
+Status: requirements approved by the owner, 2026-12-27 (grill answers D-01 to D-04). Design and plan approved by delegation; built and tested on the emulator.
 
 ## Owner decisions (27 Dec)
 
@@ -61,3 +61,4 @@ Japanese lookups get the same compact layout without tone colors.
 
 - 2026-12-27: draft.
 - 2026-12-27: grill answered (D-01 to D-04); FR-06 uses furigana, FR-07 caps at 6, FR-08 OLED mode added. Approved.
+- 2026-12-27: design findings. CC-CEDICT readings have no spaces, so tone parsing segments syllables. The traditional form comes from the glossary's `headword-trad` span, not a field. FR-03: Pleco tones 1, 3, 4 and 5 are lightened (not only 3 and 4) to reach 4.5:1 on `#141414`; values in design §4 (default, confirm). FR-04: when an entry has several headword records that disagree (吃 and its variant 喫), no traditional form is shown.

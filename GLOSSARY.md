@@ -32,3 +32,10 @@ The default lookup style: a compact card by the tapped word. The alternative sty
 **Tap zone**:
 One of three horizontal regions of the video surface: left (previous **Cue**), middle (toggle pause and controls) and right (next **Cue**). A dead band between zones prevents misfires.
 _Avoid_: Hotspot, area
+
+**Dictionary style**:
+How one dictionary entry is drawn: Compact (headword, one line of glosses joined by ◆, like Zhongwen) or Card (full entry). Independent of the lookup style (popup or side panel).
+_Avoid_: Theme, layout
+
+**Tone color**:
+The color of a pinyin syllable (or hanzi) by its tone 1 to 5, from the Standard or Pleco palette.
