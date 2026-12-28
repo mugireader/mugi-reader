@@ -46,7 +46,8 @@ Gotchas:
 1. **Phone validation (NFR-01, NFR-02).** Install on the Redmi, play a 1080p HEVC 10-bit episode (The Bad Kids), measure dropped frames (`hwdec-current` is shown in the Tracks panel) and tap-to-popup time. Record the results in the requirements and close or reopen NFR-01/02.
 2. **Remote.** No GitHub remote yet. The owner will create the `milk` organization; then create `milk/mugi-reader` (public), push `main`, and label tickets `spec:001` as in `docs/agents/issue-tracker.md`.
 3. **Open requirements of spec 001.** FR-11 (cue repeat, auto-pause, could) and FR-12 (vertical brightness and volume drags, should).
-4. **Next specs, in the owner's order:** SMB/network sources (note: the owner's share runs at about 17 MB/s, so the Matroska indexer must read clusters on demand instead of the whole file), then Anki export (far down the backlog).
-5. **Release signing.** Release builds use the debug key so updates install over each other on the owner's phone. A real keystore is needed before any public release.
+4. **Spec 002, compact dictionary style** (`docs/specs/002-compact-dictionary-style/`): Zhongwen-like popup with tone-colored pinyin for Chinese and the same compact layout for Japanese. Requirements drafted; grill the open questions with the owner, then design.
+5. **Later specs, in the owner's order:** SMB/network sources (note: the owner's share runs at about 17 MB/s, so the Matroska indexer must read clusters on demand instead of the whole file), then Anki export (far down the backlog).
+6. **Release signing.** Release builds use the debug key so updates install over each other on the owner's phone. A real keystore is needed before any public release.
 
 Every new feature starts with the `sdd` skill (grill, requirements, design, plan) under `docs/specs/NNN-name/`.

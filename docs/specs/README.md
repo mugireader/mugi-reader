@@ -21,5 +21,6 @@ Each feature lives in `docs/specs/NNN-short-name/` and moves through three files
 | # | Feature | Status |
 | --- | --- | --- |
 | 001 | [Player with subtitle scanning and cue navigation](001-player-and-scanning/requirements.md) | requirements (rev 2), [design](001-player-and-scanning/design.md) and [plan](001-player-and-scanning/plan.md) approved by delegation 2026-12-27; built, 55 unit and 25 device tests green. Open: FR-11 (C), FR-12 (S), NFR-01 and NFR-02 on the owner's phone. |
+| 002 | [Compact dictionary style (Zhongwen look, tone colors)](002-compact-dictionary-style/requirements.md) | requirements: draft 2026-12-27, open questions OQ-01 to OQ-04; not started |
 
 Dropped or deferred items are recorded with a date in the changelog of the spec that owns them.
