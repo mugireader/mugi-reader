@@ -35,7 +35,7 @@ Rule: everything with a decision in it lives in `core/` so it can be tested on t
 `MpvEngine` wraps `is.xyz.mpv.MPVLib` (marlboro-advance `mpv-android` 1.0.0, LGPL-2.1, from Maven Central, as mpvEx does). Options: `sub-visibility=no` (mpv never draws subtitles, ADR-0003), `hwdec=mediacodec-copy` (falls back to software), `vo=gpu`, `gpu-context=android`, `keep-open=yes`.
 
 - The cue comes from the observed `sub-text` string property. `sub-start` and `sub-end` give timing. An empty `sub-text` means no cue.
-- Cue navigation calls `sub-seek 1` and `sub-seek -1`. mpv's own thresholds apply (OQ-03 resolved on the desktop, see requirements).
+- Cue navigation uses the app's own cue index (`core/CueIndex.kt`, ADR-0005) with mpv's `sub-seek` semantics from OQ-03, then `seek <start+delay> absolute+exact`. It falls back to `sub-seek` only while an embedded track is still being indexed.
 - Tracks come from `track-list` (node). Selecting sets `sid`; secondary uses `secondary-sid` (FR-10).
 - External subtitle files are added with `sub-add <path> select <title> <lang>`.
 - Offset uses `sub-delay` (seconds). `OffsetModel` computes it; mpv applies it.
@@ -49,11 +49,11 @@ Rule: everything with a decision in it lives in `core/` so it can be tested on t
 - `DictionaryManager`: imports a Yomitan zip with `HoshiDicts.importDictionary` into `filesDir/dicts/<profile>/<title>`, lists dictionaries, deletes, orders. Term, frequency, pitch and kanji dictionaries are split by what the importer reports.
 - `LookupEngine` (interface): `lookup(profile, text): List<Entry>`. `HoshiLookupEngine` is the production adapter; unit tests use a fake.
 - Profiles: `ja` and `zh`, each with a lookup session created with `createLookupObject(languageId)`.
-- Popup: a WebView hosted in a Compose bottom sheet. HTML is built from lookup results, dictionary CSS from `getStyles`, and structured-content from `StructuredContent`. No network, `javaScriptEnabled=false`. Matched headword, reading, frequency badges, pitch pattern text and one glossary block per dictionary.
+- Popup: a WebView, either in the default word popup (anchored above or below the tapped word, `WordPopup` in `ui/PlayerScreen.kt`) or in the side panel style (`LookupPanel`). HTML is built from lookup results, dictionary CSS from `getStyles`, and structured-content from `StructuredContent`. No network, `javaScriptEnabled=false`. Matched headword, reading, frequency badges, pitch pattern text and one glossary block per dictionary.
 
 ## 5. Data (FR-01, FR-08, FR-09)
 
-DataStore Preferences for settings (pause on scan, font, size, outline, position, tap zone widths, last profile). A small Room-free JSON file store for resume positions and per-video offsets keyed by the file's URI string hash. Nothing leaves the device (NFR-04).
+DataStore Preferences for settings (pause on scan, font, size, outline, position, tap zone widths, last profile). `LibraryStore` (`data/Stores.kt`) is a JSON file with folders, recent videos, resume positions, picked tracks and per-track offsets, keyed by the video URI. Track identity: `ext:<file name>` for external files, `emb:<track number>:<lang>:<codec>` for embedded ones (`PlayerController.keyOf`). Nothing leaves the device (NFR-04).
 
 ## 6. UI (all FRs, NFR-02)
 

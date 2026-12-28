@@ -8,7 +8,8 @@ Android app (Mugi Reader) to watch dramas and anime in an mpv-based player and s
 - Requirement IDs (BR, FR, NFR, C, A, OQ) are permanent. Code, tests, tickets and design sections cite them. Run `spec-trace` before closing a spec stage.
 - A decision that is hard to reverse, surprising, and a real trade-off goes in `docs/adr/` (format: `domain-modeling` skill). Domain terms go in `GLOSSARY.md`.
 - Specs, code and identifiers are in English.
-- Stack: Kotlin, Jetpack Compose, Hilt, libmpv for playback, `hoshidicts` for dictionaries (ADR-0002, ADR-0004). Code is copied from Hoshi Reader Android and mpvKt/mpvEx, never forked.
+- Stack: Kotlin, Jetpack Compose, hand-wired `AppContainer` (no Hilt, spec 001 C-02), libmpv (`io.github.marlboro-advance:mpv-android`) for playback, `hoshidicts` (git submodule) for dictionaries (ADR-0002, ADR-0004). Code is copied from Hoshi Reader Android and mpvKt/mpvEx, never forked.
+- **Start here when taking over:** `docs/handoff.md` (state, how to build and test, known gaps, next steps).
 - Owner context (how they study, what they use today): `docs/context/owner-workflow.md`. Prior art: `docs/research-existing-solutions.md`.
 
 ## Repo rules (full text: `CONTRIBUTING.md`)
@@ -30,4 +31,8 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 ### Testing
 
-Android test targets, mobile-mcp setup and the testing layers are in `docs/testing.md`.
+Android test targets, commands, mobile-mcp setup and the testing layers are in `docs/testing.md`. Run `testDebugUnitTest` and `connectedDebugAndroidTest` before every commit that touches `app/`.
+
+### Owner's desktop setup
+
+The owner's mpv configuration (prefixes, dual subs, texthooker) is described by the system-wide skill `~/.agents/skills/mpv-immersion/SKILL.md`. The app mirrors that behavior on the phone.

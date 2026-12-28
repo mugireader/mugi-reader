@@ -7,7 +7,7 @@ Agents drive a phone or emulator through [mobile-mcp](https://github.com/mobile-
 | Target | Use | Notes |
 | --- | --- | --- |
 | Owner's phone: Xiaomi Redmi Note 13 Pro, Android 16 (BP2A250605031.83), HyperOS 3.0.308.0 | Performance checks: NFR-01 (1080p HEVC/H.264 playback) and NFR-02 (tap to popup under 300 ms). See `docs/specs/001-player-and-scanning/requirements.md`. | Model string to be confirmed with `adb shell getprop ro.product.model`. USB or wireless debugging. |
-| Emulator AVD `mugi-test` (Android 16, API 36, x86_64) | Repeatable functional checks. | Created separately. Start it with the SDK `emulator -avd mugi-test`. Emulator video decoding says nothing about NFR-01 or NFR-02. |
+| Emulator AVD `mugi-test` (Android 16, API 36, x86_64) | Repeatable functional checks. | Lives in `~/.config/.android/avd` (set `ANDROID_AVD_HOME`). Start it with `$ANDROID_HOME/emulator/emulator -avd mugi-test`. Emulator video decoding says nothing about NFR-01 or NFR-02. |
 
 ## 2. Phone setup
 
