@@ -44,7 +44,7 @@ Gotchas:
 ## Not done, and what to do next
 
 1. **Phone validation (NFR-01, NFR-02).** Install on the Redmi, play a 1080p HEVC 10-bit episode (The Bad Kids), measure dropped frames (`hwdec-current` is shown in the Tracks panel) and tap-to-popup time. Record the results in the requirements and close or reopen NFR-01/02.
-2. **Remote.** No GitHub remote yet. The owner will create the `milk` organization; then create `milk/mugi-reader` (public), push `main`, and label tickets `spec:001` as in `docs/agents/issue-tracker.md`.
+2. **Remote.** `origin` is https://github.com/mugireader/mugi-reader (public; the `milk` name was taken on GitHub, so the org is `mugireader`). The desktop app lives in https://github.com/mugireader/mugi-desktop.
 3. **Open requirements of spec 001.** FR-11 (cue repeat, auto-pause, could) and FR-12 (vertical brightness and volume drags, should).
 4. **Spec 002, compact dictionary style** (`docs/specs/002-compact-dictionary-style/`): Zhongwen-like popup with tone-colored pinyin for Chinese and the same compact layout for Japanese. Requirements approved (furigana for Japanese, 6-gloss cap, OLED toggle); write the design next.
 5. **Spec 003 EPUB reader, then spec 004 manga reader** (owner's order, `docs/roadmap.md`). The roadmap lists what Hoshi Reader and Mihon offer to copy and the open unknowns (manga OCR needs a spike first).

@@ -10,6 +10,8 @@ Mugi Reader becomes an all-in-one immersion app: video, books and manga, all sca
 | 4 | 004 | Manga reader, like Tachiyomi (Mihon) | not started |
 | later | | Network sources (SMB), Anki export | backlog |
 
+Desktop: **Mugi Desktop** is a separate app with its own repo and specs, [mugireader/mugi-desktop](https://github.com/mugireader/mugi-desktop) (`~/Dev/milk/mugi-desktop`), Qt/C++ on libmpv, sharing the hoshidicts engine and the visual style. Owner decision 2026-12-28.
+
 Every spec starts with the `sdd` skill. Notes for the grills, gathered so far (not decisions):
 
 ## 003 EPUB reader
