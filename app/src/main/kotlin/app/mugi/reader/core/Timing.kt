@@ -21,6 +21,18 @@ value class SubOffset(val ms: Long) {
 object ResumePolicy {
     fun shouldOffer(positionSec: Double, durationSec: Double): Boolean =
         durationSec > 0 && positionSec > 5.0 && positionSec < durationSec - 10.0
+
+    /** How long a video must play from the start before it replaces a position the user did not go back to. */
+    private const val KEEP_UNRESUMED_SEC = 60.0
+
+    /**
+     * The position to remember. [unresumedSec] is the saved position the user was offered and has not taken:
+     * opening a video and leaving it at once must not lose it. Near the end, the video starts over next time.
+     */
+    fun positionToSave(positionSec: Double, durationSec: Double, unresumedSec: Double?, offerOpen: Boolean): Double {
+        val keep = unresumedSec != null && positionSec < unresumedSec && (offerOpen || positionSec < KEEP_UNRESUMED_SEC)
+        return if (keep) unresumedSec!! else if (positionSec >= durationSec - 10) 0.0 else positionSec
+    }
 }
 
 object TimeFormat {

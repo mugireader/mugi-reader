@@ -326,7 +326,7 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
                 },
                 onProfile = {
                     val next = if (state.profile == Profile.Japanese) Profile.Chinese else Profile.Japanese
-                    controller.setProfileOverride(next)
+                    controller.chooseProfile(next)
                 },
                 onRotate = {
                     activity?.requestedOrientation = if (activity?.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT)
@@ -561,7 +561,7 @@ private fun TracksPanel(s: PlayerUiState, c: PlayerController, onAddFile: () -> 
                 Profile.entries.forEach { p ->
                     val on = s.profile == p
                     Chip(p.label, color = if (on) Mugi.Bg else Mugi.Fg, background = if (on) Mugi.Accent else Mugi.Surface2,
-                        border = if (on) Mugi.Accent else Mugi.Input, onClick = { c.setProfileOverride(p) })
+                        border = if (on) Mugi.Accent else Mugi.Input, onClick = { c.chooseProfile(p) })
                 }
             }
         }

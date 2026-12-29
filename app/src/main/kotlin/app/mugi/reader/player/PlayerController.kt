@@ -102,6 +102,8 @@ class PlayerController(
     private var saveJob: Job? = null
     private var loaded = false
     private var pendingResume: Double? = null
+    /** The saved position the user has not gone back to yet; kept until this session replaces it. */
+    private var unresumed: Double? = null
     private var startAt: Double? = null
     private var startPaused = false
 
@@ -118,7 +120,10 @@ class PlayerController(
         val override = Profile.fromId(rec?.profileOverride)
         _state.update { it.copy(title = name.substringBeforeLast('.'), offset = SubOffset(rec?.offsetMs ?: 0), profileOverride = override) }
         library.upsert(video.toString()) { it.copy(name = name, folderUri = folder?.toString() ?: it.folderUri, lastOpened = System.currentTimeMillis()) }
-        if (rec != null && ResumePolicy.shouldOffer(rec.positionSec, rec.durationSec)) pendingResume = rec.positionSec
+        if (rec != null && ResumePolicy.shouldOffer(rec.positionSec, rec.durationSec)) {
+            pendingResume = rec.positionSec
+            unresumed = rec.positionSec
+        }
         MPVLib.setPropertyDouble("sub-delay", (rec?.offsetMs ?: 0) / 1000.0)
         // Hold playback until subtitle tracks are set up in onFileLoaded.
         MPVLib.setPropertyBoolean("pause", true)
@@ -138,7 +143,7 @@ class PlayerController(
             val siblings = withContext(Dispatchers.IO) { files.siblingSubtitles(name, folderUri) }
             for ((cand, subUri) in siblings) {
                 val local = withContext(Dispatchers.IO) { runCatching { files.cacheSubtitle(subUri, cand.name) }.getOrNull() } ?: continue
-                val cues = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(local.readText(), cand.format) }.getOrDefault(emptyList()) }
+                val cues = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(SubtitleParser.decode(local.readBytes(), cand.language), cand.format) }.getOrDefault(emptyList()) }
                 externalCues[local.absolutePath] = cues
                 val title = cand.language?.let { "${it.uppercase()} · ${cand.format.uppercase()}" } ?: cand.name
                 MPVLib.command("sub-add", local.absolutePath, "auto", title, cand.language ?: "")
@@ -148,6 +153,7 @@ class PlayerController(
             val at = startAt
             if (at != null) {
                 pendingResume = null
+                unresumed = null
                 MPVLib.command("seek", "%.3f".format(java.util.Locale.ROOT, at), "absolute+exact")
             }
             pendingResume?.let { _state.update { s -> s.copy(resumeOffer = it) } }
@@ -253,13 +259,13 @@ class PlayerController(
 
     fun selectAudio(id: Int) = MPVLib.setPropertyInt("aid", id)
 
-    fun setProfileOverride(p: Profile?) {
+    fun chooseProfile(p: Profile) {
         val uri = videoUri ?: return
-        library.upsert(uri.toString()) { it.copy(profileOverride = p?.id) }
         val t = _state.value.tracks.firstOrNull { it.id == _state.value.sid && it.type == "sub" }
-        val profile = LanguageResolver.resolve(p, t?.lang, lastProfile())
-        if (p != null) onProfileUsed(p)
-        _state.update { it.copy(profileOverride = p, profile = profile) }
+        val override = LanguageResolver.overrideFor(p, t?.lang)
+        library.upsert(uri.toString()) { it.copy(profileOverride = override?.id) }
+        onProfileUsed(p)
+        _state.update { it.copy(profileOverride = override, profile = p) }
     }
 
     private fun currentIndex(sid: Int = _state.value.sid): CueIndex? {
@@ -310,7 +316,14 @@ class PlayerController(
     fun seekBy(sec: Double) = MPVLib.command("seek", sec.toString(), "relative")
     fun setSpeed(s: Double) = MPVLib.setPropertyDouble("speed", s)
 
-    fun acceptResume() { _state.value.resumeOffer?.let { seekTo(it) }; _state.update { it.copy(resumeOffer = null) }; pendingResume = null }
+    fun acceptResume() {
+        val at = _state.value.resumeOffer
+        if (at != null) seekTo(at)
+        // Until mpv reports the new position, the old one must not be saved.
+        _state.update { it.copy(resumeOffer = null, position = at ?: it.position) }
+        pendingResume = null
+        unresumed = null
+    }
     fun dismissResume() { _state.update { it.copy(resumeOffer = null) }; pendingResume = null }
 
     /** FR-09: make the previous or next cue start now. */
@@ -361,9 +374,9 @@ class PlayerController(
         scope.launch {
             val name = files.displayName(uri)
             val format = name.substringAfterLast('.', "srt").lowercase()
-            val local = withContext(Dispatchers.IO) { files.cacheSubtitle(uri, name) }
-            externalCues[local.absolutePath] = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(local.readText(), format) }.getOrDefault(emptyList()) }
             val lang = app.mugi.reader.core.SubtitleFileMatcher.match("${name.substringBefore('.')}.mkv", listOf(name)).firstOrNull()?.language
+            val local = withContext(Dispatchers.IO) { files.cacheSubtitle(uri, name) }
+            externalCues[local.absolutePath] = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(SubtitleParser.decode(local.readBytes(), lang), format) }.getOrDefault(emptyList()) }
             MPVLib.command("sub-add", local.absolutePath, "select", name, lang ?: "")
             refreshTracks()
             _state.value.tracks.lastOrNull { it.type == "sub" && it.externalFile == local.absolutePath }?.let { selectSub(it.id) }
@@ -381,7 +394,8 @@ class PlayerController(
         val uri = videoUri ?: return
         val s = _state.value
         if (s.duration <= 0) return
-        val pos = if (s.position >= s.duration - 10) 0.0 else s.position
+        val pos = ResumePolicy.positionToSave(s.position, s.duration, unresumed, offerOpen = pendingResume != null)
+        if (pos != unresumed) unresumed = null
         library.upsert(uri.toString()) { it.copy(positionSec = pos, durationSec = s.duration) }
     }
 

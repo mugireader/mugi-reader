@@ -57,4 +57,22 @@ class TimingTest {
         t.onUserPlayToggle()
         assertFalse(t.onDismiss())
     }
+
+    @Test fun `FR-01 the saved position stays while the resume offer is open`() {
+        assertEquals(1200.0, ResumePolicy.positionToSave(5.2, 2700.0, unresumedSec = 1200.0, offerOpen = true), 0.0)
+    }
+
+    @Test fun `FR-01 an ignored offer keeps the saved position until a minute has played`() {
+        assertEquals(1200.0, ResumePolicy.positionToSave(9.0, 2700.0, unresumedSec = 1200.0, offerOpen = false), 0.0)
+        assertEquals(61.0, ResumePolicy.positionToSave(61.0, 2700.0, unresumedSec = 1200.0, offerOpen = false), 0.0)
+    }
+
+    @Test fun `FR-01 playing past the saved position moves it`() {
+        assertEquals(30.0, ResumePolicy.positionToSave(30.0, 2700.0, unresumedSec = 20.0, offerOpen = true), 0.0)
+    }
+
+    @Test fun `FR-01 without a saved position the current one is saved, and the end starts over`() {
+        assertEquals(3.0, ResumePolicy.positionToSave(3.0, 2700.0, unresumedSec = null, offerOpen = false), 0.0)
+        assertEquals(0.0, ResumePolicy.positionToSave(2695.0, 2700.0, unresumedSec = 1200.0, offerOpen = true), 0.0)
+    }
 }
