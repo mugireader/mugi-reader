@@ -1,6 +1,28 @@
 # Handoff
 
-State on 2026-12-27, commit at the time of writing: see `git log -1`. Read `CLAUDE.md` first, then this file.
+State on 2026-12-29, commit at the time of writing: see `git log -1`. Read `CLAUDE.md` first, then this file.
+
+## Start here: open work from the 0.3.0 review
+
+Review and evidence: `docs/reviews/2026-12-29-senior-review.md`. B-01, B-04, B-07, B-08, B-09, B-10, B-12 and B-14 are fixed on `claude/fix-review-bugs`, which is stacked on `claude/senior-review`.
+
+1. **Run the device tests on this branch.** They have not run since the fixes: the cloud session had no emulator. Watch `PlayerFlowTest`, because `PlayerController` changed.
+2. **Try the fixes on the phone.** Resume: with a saved position, open and press Back at once; the offer must come back. Ignore the offer and watch past 1:00; the new position must replace the old one. The minute is a guess (`ResumePolicy.KEEP_UNRESUMED_SEC`), to confirm with the owner. Profile chip: pick 中文 then 日本語 on a Japanese track, switch to a Chinese track; it must follow the track.
+3. **Fix the open bugs, failing test first:**
+
+| Bug | Where | Notes |
+| --- | --- | --- |
+| B-05 crash when a picked subtitle cannot be read | `PlayerController.addSubtitleFile` | `cacheSubtitle` throws inside `scope.launch`. Catch it and tell the user; a new `Flash.Kind` is the smallest way |
+| B-13 left tap never restarts the line without an index | `PlayerController.cueJump` | `CueBackPolicy` holds the rule but nothing calls it. It needs mpv's `sub-start` and `sub-end`; check them on a device |
+| B-03 black screen on a bad file | `PlayerController.event` | Handle `END_FILE` with an error and set `state.error`; `PlayerScreen` already shows it |
+| B-06 file descriptor leak | `MediaFiles.mpvPath` | mpv's manual: `fdclose://` closes the descriptor. Confirm by counting `/proc/<pid>/fd` across several opens |
+| B-11 tab switch during import | `DictionariesScreen`, `pick` | Read `profile` once before the loop, and keep failures in the final message |
+| B-02 nothing pauses playback | player lifecycle | A new requirement (005 FR-01), so it waits for approval |
+
+4. **Grill specs 005 and 006 with the owner.** Both are drafts. 005 C-02 (an interface for mpv) would let `PlayerController` be tested on the JVM, which B-03, B-05 and B-13 need.
+5. **Add CI** for `testDebugUnitTest`. There is none.
+
+Merging: PRs are squash-merged, so after the review PR lands, move the fixes with `git rebase --onto origin/main claude/senior-review claude/fix-review-bugs`.
 
 ## What exists
 
@@ -25,12 +47,12 @@ python3 tools/fixtures/build_fixtures.py          # deterministic test fixtures 
 python3 tools/bundle/fetch_dictionaries.py        # Jitendex + CC-CEDICT, pinned (optional)
 python3 tools/bundle/make_samples.py              # sample clips from /mnt/media (optional, owner's machine only)
 export JAVA_HOME="$(mise where java@temurin-21)" ANDROID_HOME="$HOME/Android/Sdk" ANDROID_AVD_HOME="$HOME/.config/.android/avd"
-./gradlew testDebugUnitTest                        # 86 tests
+./gradlew testDebugUnitTest                        # 107 tests
 ./gradlew connectedDebugAndroidTest                # 35 tests, emulator mugi-test must be booted
 ./gradlew assembleRelease                          # app/build/outputs/apk/release/app-release.apk
 ```
 
-Last green run: 86 unit tests and 35 device tests (including the real Jitendex and CC-CEDICT tests). Builds that ship to the owner are copied to `~/Dev/milk/dist/` (outside the repo). The latest is `mugi-reader-0.2.0-arm64.apk`.
+Last green runs: 107 unit tests on 2026-12-29 (one skipped: it needs a real MKV), and 35 device tests on 2026-12-27, before the review fixes (including the real Jitendex and CC-CEDICT tests). Builds that ship to the owner are copied to `~/Dev/milk/dist/` (outside the repo). The latest is `mugi-reader-0.2.0-arm64.apk`.
 
 Gotchas:
 
