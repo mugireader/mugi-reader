@@ -318,6 +318,17 @@ class PlayerController(
         MPVLib.setPropertyBoolean("pause", !_state.value.paused)
     }
 
+    /** Spec 005 FR-01: the phone interrupts. Also holds a video that is still loading, and a popup must not resume it. */
+    fun interrupt() {
+        if (released) return
+        startPaused = true
+        scanPause.onUserPlayToggle()
+        MPVLib.setPropertyBoolean("pause", true)
+        savePosition()
+    }
+
+    fun resumeAfterInterruption() { if (!released) MPVLib.setPropertyBoolean("pause", false) }
+
     fun seekTo(sec: Double) = MPVLib.command("seek", "%.3f".format(java.util.Locale.ROOT, sec), "absolute")
     fun seekBy(sec: Double) = MPVLib.command("seek", sec.toString(), "relative")
     fun setSpeed(s: Double) = MPVLib.setPropertyDouble("speed", s)

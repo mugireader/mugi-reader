@@ -112,6 +112,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.mugi.reader.container
 import app.mugi.reader.core.GestureInterpreter
 import app.mugi.reader.core.LanguageResolver
@@ -125,6 +127,7 @@ import app.mugi.reader.core.TimeFormat
 import app.mugi.reader.data.LookupStyle
 import app.mugi.reader.data.SubFont
 import app.mugi.reader.player.Flash
+import app.mugi.reader.player.Interruptions
 import app.mugi.reader.player.MpvSurface
 import app.mugi.reader.player.PlayerController
 import app.mugi.reader.player.PlayerUiState
@@ -195,6 +198,12 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
     val cueHit = remember { CueHit() }
     val topHit = remember { CueHit() }
     val activity = context as? Activity
+
+    // Spec 005 FR-01: leaving the app, unplugging headphones or losing audio focus pauses.
+    val interruptions = remember(controller) { Interruptions(context.applicationContext, controller::interrupt, controller::resumeAfterInterruption) }
+    DisposableEffect(interruptions) { interruptions.start(); onDispose { interruptions.stop() } }
+    LaunchedEffect(interruptions, state.paused) { interruptions.onPlaying(!state.paused) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { interruptions.cancelResume(); controller.interrupt() }
 
     // Immersive, screen on, landscape by default while playing (design §6).
     DisposableEffect(Unit) {
