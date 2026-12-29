@@ -39,7 +39,7 @@ Rule: everything with a decision in it lives in `core/` so it can be tested on t
 - Tracks come from `track-list` (node). Selecting sets `sid`; secondary uses `secondary-sid` (FR-10).
 - External subtitle files are added with `sub-add <path> select <title> <lang>`.
 - Offset uses `sub-delay` (seconds). `OffsetModel` computes it; mpv applies it.
-- File access: the picker returns a `content://` URI. mpv-android reads it with `fd://` after `ContentResolver.openFileDescriptor`. Sibling subtitles are found through the folder tree grant (SAF `DocumentFile`), not file paths.
+- File access: the picker returns a `content://` URI. mpv-android reads it with `fdclose://` (mpv closes the descriptor) after `ContentResolver.openFileDescriptor`. Sibling subtitles are found through the folder tree grant (SAF `DocumentFile`), not file paths.
 
 `PlayerController` exposes `StateFlow<PlayerUiState>` (position, duration, paused, cue, tracks, controlsVisible) and an `onIntent(Intent)` that the UI feeds. It restores the pre-scan paused state (BR-01).
 
