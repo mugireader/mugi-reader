@@ -38,4 +38,24 @@ class MatroskaTest {
         )
         assertEquals(3, cues[tracks[1].number]?.size)
     }
+
+    @Test fun `ADR-0005 skips video data instead of reading it`() {
+        fun el(id: Long, data: ByteArray): ByteArray {
+            val idBytes = generateSequence(id) { it shr 8 }.takeWhile { it > 0 }.map { it.toByte() }.toList().reversed().toByteArray()
+            val size = java.nio.ByteBuffer.allocate(8).putLong((1L shl 56) or data.size.toLong()).array()
+            return idBytes + size + data
+        }
+        val text = el(0xAEL, el(0xD7L, byteArrayOf(2)) + el(0x83L, byteArrayOf(0x11)) + el(0x86L, "S_TEXT/UTF8".toByteArray()))
+        val frame = el(0xA3L, byteArrayOf(0x81.toByte(), 0, 0, 0) + ByteArray(30_000))
+        val line = el(0xA0L, el(0xA1L, byteArrayOf(0x82.toByte(), 0, 0, 0) + "一".toByteArray()) + el(0x9BL, byteArrayOf(100)))
+        val cluster = el(0x1F43B675L, el(0xE7L, byteArrayOf(5)) + (1..50).fold(ByteArray(0)) { a, _ -> a + frame } + line)
+        val file = el(0x1A45DFA3L, ByteArray(4)) + el(0x18538067L, el(0x1654AE6BL, text) + cluster + cluster)
+        var read = 0L
+        val source = ByteArraySource(file)
+        val counting = object : ByteSource by source {
+            override fun read(pos: Long, buf: ByteArray, off: Int, len: Int) = source.read(pos, buf, off, len).also { if (it > 0) read += it }
+        }
+        assertEquals(mapOf(2L to listOf(Cue(5, 105, "一"), Cue(5, 105, "一"))), MatroskaSubtitleReader(counting).readCues())
+        org.junit.Assert.assertTrue("read $read of ${file.size} bytes", read < file.size / 20)
+    }
 }
