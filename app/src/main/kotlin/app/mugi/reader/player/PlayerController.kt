@@ -3,6 +3,7 @@ package app.mugi.reader.player
 import android.net.Uri
 import android.util.Log
 import app.mugi.reader.core.Cue
+import app.mugi.reader.core.CueBackPolicy
 import app.mugi.reader.core.CueIndex
 import app.mugi.reader.core.CueText
 import app.mugi.reader.core.DictEntry
@@ -74,7 +75,7 @@ data class PlayerUiState(
 )
 
 /** A short on-screen confirmation of a tap-zone action. */
-data class Flash(val kind: Kind, val serial: Long) { enum class Kind { Back, Next, Restart, Offset, NoCue } }
+data class Flash(val kind: Kind, val serial: Long) { enum class Kind { Back, Next, Restart, Offset, NoCue, BadSubtitle } }
 
 /**
  * Owns one playback session (FR-01 to FR-10, BR-01). mpv is a process-wide singleton (MPVLib),
@@ -278,7 +279,7 @@ class PlayerController(
 
     fun onIntent(i: PlayerIntent) {
         when (i) {
-            PlayerIntent.CueBack -> cueJump(Flash.Kind.Back) { idx, t -> idx.back(t) }
+            PlayerIntent.CueBack -> cueJump(Flash.Kind.Back, mayRestart = true) { idx, t -> idx.back(t) }
             PlayerIntent.PreviousCue -> cueJump(Flash.Kind.Back) { idx, t -> idx.previous(t) }
             PlayerIntent.NextCue -> cueJump(Flash.Kind.Next) { idx, t -> idx.next(t) }
             PlayerIntent.ToggleControls, PlayerIntent.None -> Unit
@@ -286,15 +287,20 @@ class PlayerController(
         }
     }
 
-    private fun cueJump(kind: Flash.Kind, pick: (CueIndex, Long) -> Cue?) {
+    private fun cueJump(kind: Flash.Kind, mayRestart: Boolean = false, pick: (CueIndex, Long) -> Cue?) {
         val idx = currentIndex()
         val delaySec = MPVLib.getPropertyDouble("sub-delay") ?: 0.0
         val pos = MPVLib.getPropertyDouble("time-pos") ?: _state.value.position
         if (idx == null || idx.size == 0) {
             // No index yet (embedded track still indexing): fall back to mpv (FR-06, FR-07).
-            val arg = when (kind) { Flash.Kind.Next -> "1"; else -> "-1" }
-            MPVLib.command("sub-seek", arg)
-            flash(kind)
+            val arg = when {
+                kind == Flash.Kind.Next -> 1
+                // mpv reports cue times in file time, without sub-delay (measured 2026-12-28).
+                mayRestart -> CueBackPolicy.subSeekArg(pos - delaySec, MPVLib.getPropertyDouble("sub-start"), MPVLib.getPropertyDouble("sub-end"))
+                else -> -1
+            }
+            MPVLib.command("sub-seek", arg.toString())
+            flash(if (arg == 0) Flash.Kind.Restart else kind)
             return
         }
         val t = Math.round((pos - delaySec) * 1000)
@@ -375,7 +381,10 @@ class PlayerController(
             val name = files.displayName(uri)
             val format = name.substringAfterLast('.', "srt").lowercase()
             val lang = app.mugi.reader.core.SubtitleFileMatcher.match("${name.substringBefore('.')}.mkv", listOf(name)).firstOrNull()?.language
-            val local = withContext(Dispatchers.IO) { files.cacheSubtitle(uri, name) }
+            val local = withContext(Dispatchers.IO) {
+                runCatching { files.cacheSubtitle(uri, name) }.onFailure { Log.w(TAG, "cannot read subtitle", it) }.getOrNull()
+            }
+            if (local == null) { flash(Flash.Kind.BadSubtitle); return@launch }
             externalCues[local.absolutePath] = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(SubtitleParser.decode(local.readBytes(), lang), format) }.getOrDefault(emptyList()) }
             MPVLib.command("sub-add", local.absolutePath, "select", name, lang ?: "")
             refreshTracks()
@@ -450,7 +459,15 @@ class PlayerController(
         if (property == "track-list") post { _state.update { it.copy(tracks = Track.parse(value)) } }
     }
     override fun event(eventId: Int, data: MPVNode) {
-        if (eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED) post { scope.launch { onFileLoaded() } }
+        when (eventId) {
+            MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> post { scope.launch { onFileLoaded() } }
+            MPVLib.MpvEvent.MPV_EVENT_END_FILE -> {
+                // Other reasons (stop, quit) are the app closing the video.
+                if (data["reason"]?.asString() != "error") return
+                val why = data["file_error"]?.asString() ?: "unknown error"
+                post { _state.update { it.copy(error = "mpv could not play it: $why.") } }
+            }
+        }
     }
 
     private fun refreshTracksFromMpvThread() { scope.launch { refreshTracks() } }

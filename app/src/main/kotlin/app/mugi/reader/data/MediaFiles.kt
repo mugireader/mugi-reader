@@ -31,11 +31,11 @@ class MediaFiles(private val context: Context) {
         }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "video"
     }
 
-    /** An mpv-readable path. Content URIs are passed as `fd://N`; mpv takes ownership of the descriptor. */
+    /** An mpv-readable path. Content URIs become `fdclose://N`: mpv closes the descriptor when done, so use each path once. */
     fun mpvPath(uri: Uri): String {
         if (uri.scheme == "file") return uri.path!!
         val pfd = resolver.openFileDescriptor(uri, "r") ?: error("cannot open $uri")
-        return "fd://${pfd.detachFd()}"
+        return "fdclose://${pfd.detachFd()}"
     }
 
     fun persist(uri: Uri, tree: Boolean) {

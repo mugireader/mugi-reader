@@ -80,17 +80,21 @@ fun DictionariesScreen(back: () -> Unit) {
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val target = profile // the tab can change while the files import
         scope.launch {
             val done = mutableListOf<String>()
+            val failed = mutableListOf<String>()
+            message = null
             for (u in uris) {
                 busy = app.files.displayName(u)
                 val r = withContext(Dispatchers.IO) {
-                    runCatching { app.dictionaries.import(profile, context.contentResolver.openInputStream(u)!!) }
+                    runCatching { app.dictionaries.import(target, context.contentResolver.openInputStream(u)!!) }
                 }
-                r.onSuccess { done.add(it.title) }.onFailure { message = false to "${app.files.displayName(u)}: ${it.message}" }
+                r.onSuccess { done.add(it.title) }.onFailure { failed.add("${app.files.displayName(u)}: ${it.message}") }
             }
             busy = null
-            if (done.isNotEmpty()) message = true to "Imported ${done.joinToString(", ")}"
+            val imported = if (done.isEmpty()) emptyList() else listOf("Imported ${done.joinToString(", ")}")
+            message = failed.isEmpty() to (imported + failed).joinToString("\n")
             version++
         }
     }

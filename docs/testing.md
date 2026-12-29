@@ -54,7 +54,7 @@ export JAVA_HOME="$(mise where java@temurin-21)" ANDROID_HOME="$HOME/Android/Sdk
 
 | Command | Runs | Needs |
 | --- | --- | --- |
-| `python3 tools/fixtures/build_fixtures.py` | Builds the fixture dictionaries, `cues.mkv`, `multi.mkv` and the external SRTs into `tools/fixtures/out/` (deterministic). Run it once after cloning. | ffmpeg |
+| `python3 tools/fixtures/build_fixtures.py` | Builds the fixture dictionaries, `cues.mkv`, `multi.mkv`, `plain.mp4` and the external SRTs into `tools/fixtures/out/` (deterministic). Run it once after cloning. | ffmpeg |
 | `./gradlew testDebugUnitTest` | JVM unit tests: cue text, lookup text, tap zones, gestures, cue index (mpv `sub-seek` semantics), SRT/ASS/VTT parsing, Matroska reader on fixtures, glossary HTML, popup, timing, BR-01 | fixtures |
 | `./gradlew connectedDebugAndroidTest` | On the emulator or phone: real hoshidicts import and lookup (Japanese deinflection, Chinese), and end-to-end player flows with real libmpv: tap zones, swipes, dead band, scan, pause on scan, track switch to Chinese, offset, resume | a booted device, fixtures |
 | `MUGI_REAL_MKV=<file.mkv> MUGI_REAL_EXPECT=<expect.txt> ./gradlew testDebugUnitTest --tests '*MatroskaRealFileTest*'` | Cross-checks the Matroska reader against ffprobe on a real episode. Make the expect file with `tools/fixtures/expect_from_ffmpeg.py <file.mkv>`. | a real MKV |

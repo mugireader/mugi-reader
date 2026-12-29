@@ -435,7 +435,7 @@ private fun FlashFeedback(flash: Flash?) {
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(flash?.serial) {
         if (flash == null) return@LaunchedEffect
-        alpha.snapTo(1f); delay(450); alpha.animateTo(0f, tween(350))
+        alpha.snapTo(1f); delay(if (flash.kind == Flash.Kind.BadSubtitle) 2500 else 450); alpha.animateTo(0f, tween(350))
     }
     if (flash == null || alpha.value == 0f) return
     val (label, align) = when (flash.kind) {
@@ -444,6 +444,7 @@ private fun FlashFeedback(flash: Flash?) {
         Flash.Kind.Next -> "Next line" to Alignment.CenterEnd
         Flash.Kind.Offset -> return
         Flash.Kind.NoCue -> "No more lines" to Alignment.Center
+        Flash.Kind.BadSubtitle -> "Could not read that subtitle file" to Alignment.Center
     }
     Box(Modifier.fillMaxSize().padding(horizontal = 40.dp).alpha(alpha.value), contentAlignment = align) {
         Row(Modifier.clip(RoundedCornerShape(999.dp)).background(Mugi.Scrim).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
