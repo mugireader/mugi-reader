@@ -33,6 +33,11 @@ data class InstalledDictionary(
     }
 }
 
+/** The list after an import: an update keeps its place, because the order is the user's priority (FR-08). */
+internal fun withImported(existing: List<InstalledDictionary>, entry: InstalledDictionary): List<InstalledDictionary> =
+    if (existing.any { it.title == entry.title }) existing.map { if (it.title == entry.title) entry else it }
+    else existing + entry
+
 class DictionaryImportException(message: String) : Exception(message)
 
 /**
@@ -94,7 +99,7 @@ class DictionaryManager(private val root: File) : LookupEngine {
                 }
                 val entry = InstalledDictionary(target.name, r.title, r.termCount, r.freqCount, r.pitchCount, r.kanjiCount,
                     enabled = replaced?.enabled ?: true, order = replaced?.order ?: existing.size)
-                save(p, existing.filterNot { it.title == r.title } + entry)
+                save(p, withImported(existing, entry))
                 entry
             }
         } finally {
