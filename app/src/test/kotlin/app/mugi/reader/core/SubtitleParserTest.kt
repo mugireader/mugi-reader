@@ -20,7 +20,7 @@ Comment: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,ignored
 Dialogue: 0,0:00:02.50,0:00:04.05,Default,,0,0,0,,{\an8}はい、そうです\Nええ
 Dialogue: 0,1:02:03.00,1:02:04.00,Default,,0,0,0,,{\p1}m 0 0 l 1 1{\p0}
 """.trimIndent()
-        assertEquals(listOf(Cue(2500, 4050, "はい、そうです\nええ"), Cue(3723000, 3724000, "m 0 0 l 1 1")), SubtitleParser.parse(ass, "ass"))
+        assertEquals(listOf(Cue(2500, 4050, "はい、そうです\nええ")), SubtitleParser.parse(ass, "ass"))
     }
 
     @Test fun `FR-03 parses vtt with and without hours`() {
@@ -30,5 +30,26 @@ Dialogue: 0,1:02:03.00,1:02:04.00,Default,,0,0,0,,{\p1}m 0 0 l 1 1{\p0}
 
     @Test fun `FR-03 matroska ass block text skips the 8 leading fields`() {
         assertEquals("我们走吧\n第二行", SubtitleParser.assBlockText("0,0,Default,,0,0,0,,{\\an8}我们走吧\\N第二行"))
+    }
+
+    // mpv leaves drawings out of sub-text; kept as cues, they are stops for "next line".
+    @Test fun `FR-06 ass drawings are not text`() {
+        assertEquals("", CueText.clean("{\\an7\\p1}m 0 0 l 100 0 100 50{\\p0}"))
+        assertEquals("看板", CueText.clean("{\\p2}m 0 0 l 1 1{\\p0}看板"))
+        assertEquals("", CueText.clean("{\\p1}m 0 0 l 1 1"))
+    }
+
+    @Test fun `FR-04 pos and pbo are not drawings`() {
+        assertEquals("看板", CueText.clean("{\\pos(10,20)\\pbo5}看板"))
+    }
+
+    @Test fun `FR-03 srt without blank lines keeps every cue`() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\n一\n2\n00:00:03,000 --> 00:00:04,000\n二\n"
+        assertEquals(listOf(Cue(1000, 2000, "一"), Cue(3000, 4000, "二")), SubtitleParser.parse(srt, "srt"))
+    }
+
+    @Test fun `FR-03 a line of digits is text unless a time follows`() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\n2020\n\n2\n00:00:03,000 --> 00:00:04,000\n二\n"
+        assertEquals(listOf(Cue(1000, 2000, "2020"), Cue(3000, 4000, "二")), SubtitleParser.parse(srt, "srt"))
     }
 }

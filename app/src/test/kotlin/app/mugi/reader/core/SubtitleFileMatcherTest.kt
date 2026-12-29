@@ -36,4 +36,25 @@ class SubtitleFileMatcherTest {
         assertEquals(listOf("chs", "eng", "jpn"), got.map { it.language })
         assertEquals(listOf(Profile.Chinese, null, Profile.Japanese), got.map { LanguageResolver.profileFor(it.language) })
     }
+
+    @Test fun `FR-03 episode 1 does not take the subtitles of episode 10`() {
+        val got = SubtitleFileMatcher.match("Show 1.mkv", listOf("Show 1.ja.srt", "Show 10.ja.srt", "Show 1 [ja].srt"))
+        assertEquals(setOf("Show 1.ja.srt", "Show 1 [ja].srt"), got.map { it.name }.toSet())
+    }
+
+    @Test fun `FR-08 qualifiers after the language are skipped`() {
+        fun lang(name: String) = SubtitleFileMatcher.match("Ep01.mkv", listOf(name)).single().language
+        assertEquals("ja", lang("Ep01.ja.sdh.srt"))
+        assertEquals("ja", lang("Ep01.ja.cc.srt"))
+        assertEquals("ja", lang("Ep01.ja.hi.srt"))
+        assertEquals("ja", lang("Ep01.ja.forced.srt"))
+        assertEquals("zh", lang("Ep01.zh.default.srt"))
+        assertEquals("jpn", lang("Ep01.jpn[cc].srt"))
+    }
+
+    @Test fun `FR-08 a qualifier alone is not a language, except hi for Hindi`() {
+        fun lang(name: String) = SubtitleFileMatcher.match("Ep01.mkv", listOf(name)).single().language
+        assertEquals(null, lang("Ep01.sdh.srt"))
+        assertEquals("hi", lang("Ep01.hi.srt"))
+    }
 }

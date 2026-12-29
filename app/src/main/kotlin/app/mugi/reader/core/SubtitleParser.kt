@@ -20,13 +20,17 @@ object SubtitleParser {
         return ((h?.toLongOrNull() ?: 0) * 3600 + m.toLong() * 60 + s.toLong()) * 1000 + f
     }
 
-    fun parseSrt(text: String): List<Cue> = text.split(Regex("\n\\s*\n")).mapNotNull { block ->
-        val lines = block.lines().filter { it.isNotBlank() }
-        val i = lines.indexOfFirst { srtTime.containsMatchIn(it) }
-        if (i < 0) return@mapNotNull null
-        val m = srtTime.find(lines[i])!!.groupValues
-        val body = CueText.clean(lines.drop(i + 1).joinToString("\n"))
-        Cue(ms(m[1], m[2], m[3], m[4]), ms(m[5], m[6], m[7], m[8]), body)
+    /** A cue ends at the next time line, so files without blank lines between cues also work. */
+    fun parseSrt(text: String): List<Cue> {
+        val lines = text.lines()
+        val times = lines.indices.filter { srtTime.containsMatchIn(lines[it]) }
+        return times.mapIndexed { n, i ->
+            val m = srtTime.find(lines[i])!!.groupValues
+            var body = lines.subList(i + 1, times.getOrElse(n + 1) { lines.size })
+            // The line right before the next time line is that cue's number.
+            if (n + 1 < times.size && body.lastOrNull()?.trim()?.toIntOrNull() != null) body = body.dropLast(1)
+            Cue(ms(m[1], m[2], m[3], m[4]), ms(m[5], m[6], m[7], m[8]), CueText.clean(body.joinToString("\n")))
+        }
     }
 
     fun parseVtt(text: String): List<Cue> = text.split(Regex("\n\\s*\n")).mapNotNull { block ->
