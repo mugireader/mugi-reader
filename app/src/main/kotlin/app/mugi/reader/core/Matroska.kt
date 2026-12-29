@@ -32,7 +32,8 @@ class MatroskaSubtitleReader(private val src: ByteSource) {
                         var langBcp: String? = null, var name: String? = null, var isDefault: Boolean = true,
                         var compAlgo: Long = -1, var compSettings: ByteArray? = null)
 
-    private val buf = ByteArray(64 * 1024)
+    // Element headers only: every jump over a frame refills this, so a large buffer reads the video it skips.
+    private val buf = ByteArray(512)
     private var bufStart = -1L
     private var bufLen = 0
 

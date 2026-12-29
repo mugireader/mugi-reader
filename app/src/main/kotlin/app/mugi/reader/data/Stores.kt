@@ -140,7 +140,14 @@ class LibraryStore(private val file: File) {
     private val _state = MutableStateFlow(load())
     val state: StateFlow<LibraryData> = _state.asStateFlow()
 
-    private fun load(): LibraryData = runCatching { json.decodeFromString<LibraryData>(file.readText()) }.getOrDefault(LibraryData())
+    private fun load(): LibraryData {
+        if (!file.exists()) return LibraryData()
+        return runCatching { json.decodeFromString<LibraryData>(file.readText()) }.getOrElse {
+            // The next update writes a new file, so keep the unreadable one for recovery.
+            file.renameTo(File(file.parentFile, file.name + ".damaged"))
+            LibraryData()
+        }
+    }
 
     @Synchronized
     fun update(f: (LibraryData) -> LibraryData) {

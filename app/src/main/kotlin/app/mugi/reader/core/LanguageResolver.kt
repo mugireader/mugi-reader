@@ -27,6 +27,9 @@ object LanguageResolver {
         }
     }
 
+    /** The override to store for a choice: none when the track's language already gives that profile. */
+    fun overrideFor(chosen: Profile, trackLanguage: String?): Profile? = chosen.takeIf { it != profileFor(trackLanguage) }
+
     /** Per-video override wins, then the track language, then the last used profile. */
     fun resolve(override: Profile?, trackLanguage: String?, lastUsed: Profile): Profile =
         override ?: profileFor(trackLanguage) ?: lastUsed

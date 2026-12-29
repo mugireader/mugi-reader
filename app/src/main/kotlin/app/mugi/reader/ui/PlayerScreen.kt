@@ -112,6 +112,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.mugi.reader.container
 import app.mugi.reader.core.GestureInterpreter
 import app.mugi.reader.core.LanguageResolver
@@ -125,6 +127,7 @@ import app.mugi.reader.core.TimeFormat
 import app.mugi.reader.data.LookupStyle
 import app.mugi.reader.data.SubFont
 import app.mugi.reader.player.Flash
+import app.mugi.reader.player.Interruptions
 import app.mugi.reader.player.MpvSurface
 import app.mugi.reader.player.PlayerController
 import app.mugi.reader.player.PlayerUiState
@@ -195,6 +198,12 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
     val cueHit = remember { CueHit() }
     val topHit = remember { CueHit() }
     val activity = context as? Activity
+
+    // Spec 005 FR-01: leaving the app, unplugging headphones or losing audio focus pauses.
+    val interruptions = remember(controller) { Interruptions(context.applicationContext, controller::interrupt, controller::resumeAfterInterruption) }
+    DisposableEffect(interruptions) { interruptions.start(); onDispose { interruptions.stop() } }
+    LaunchedEffect(interruptions, state.paused) { interruptions.onPlaying(!state.paused) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { interruptions.cancelResume(); controller.interrupt() }
 
     // Immersive, screen on, landscape by default while playing (design §6).
     DisposableEffect(Unit) {
@@ -326,7 +335,7 @@ fun PlayerScreen(video: Uri, folder: Uri?, back: () -> Unit, startAt: Double? = 
                 },
                 onProfile = {
                     val next = if (state.profile == Profile.Japanese) Profile.Chinese else Profile.Japanese
-                    controller.setProfileOverride(next)
+                    controller.chooseProfile(next)
                 },
                 onRotate = {
                     activity?.requestedOrientation = if (activity?.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT)
@@ -435,7 +444,7 @@ private fun FlashFeedback(flash: Flash?) {
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(flash?.serial) {
         if (flash == null) return@LaunchedEffect
-        alpha.snapTo(1f); delay(450); alpha.animateTo(0f, tween(350))
+        alpha.snapTo(1f); delay(if (flash.kind == Flash.Kind.BadSubtitle) 2500 else 450); alpha.animateTo(0f, tween(350))
     }
     if (flash == null || alpha.value == 0f) return
     val (label, align) = when (flash.kind) {
@@ -444,6 +453,7 @@ private fun FlashFeedback(flash: Flash?) {
         Flash.Kind.Next -> "Next line" to Alignment.CenterEnd
         Flash.Kind.Offset -> return
         Flash.Kind.NoCue -> "No more lines" to Alignment.Center
+        Flash.Kind.BadSubtitle -> "Could not read that subtitle file" to Alignment.Center
     }
     Box(Modifier.fillMaxSize().padding(horizontal = 40.dp).alpha(alpha.value), contentAlignment = align) {
         Row(Modifier.clip(RoundedCornerShape(999.dp)).background(Mugi.Scrim).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -561,7 +571,7 @@ private fun TracksPanel(s: PlayerUiState, c: PlayerController, onAddFile: () -> 
                 Profile.entries.forEach { p ->
                     val on = s.profile == p
                     Chip(p.label, color = if (on) Mugi.Bg else Mugi.Fg, background = if (on) Mugi.Accent else Mugi.Surface2,
-                        border = if (on) Mugi.Accent else Mugi.Input, onClick = { c.setProfileOverride(p) })
+                        border = if (on) Mugi.Accent else Mugi.Input, onClick = { c.chooseProfile(p) })
                 }
             }
         }

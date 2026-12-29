@@ -3,6 +3,7 @@ package app.mugi.reader.player
 import android.net.Uri
 import android.util.Log
 import app.mugi.reader.core.Cue
+import app.mugi.reader.core.CueBackPolicy
 import app.mugi.reader.core.CueIndex
 import app.mugi.reader.core.CueText
 import app.mugi.reader.core.DictEntry
@@ -74,7 +75,7 @@ data class PlayerUiState(
 )
 
 /** A short on-screen confirmation of a tap-zone action. */
-data class Flash(val kind: Kind, val serial: Long) { enum class Kind { Back, Next, Restart, Offset, NoCue } }
+data class Flash(val kind: Kind, val serial: Long) { enum class Kind { Back, Next, Restart, Offset, NoCue, BadSubtitle } }
 
 /**
  * Owns one playback session (FR-01 to FR-10, BR-01). mpv is a process-wide singleton (MPVLib),
@@ -102,6 +103,8 @@ class PlayerController(
     private var saveJob: Job? = null
     private var loaded = false
     private var pendingResume: Double? = null
+    /** The saved position the user has not gone back to yet; kept until this session replaces it. */
+    private var unresumed: Double? = null
     private var startAt: Double? = null
     private var startPaused = false
 
@@ -118,7 +121,10 @@ class PlayerController(
         val override = Profile.fromId(rec?.profileOverride)
         _state.update { it.copy(title = name.substringBeforeLast('.'), offset = SubOffset(rec?.offsetMs ?: 0), profileOverride = override) }
         library.upsert(video.toString()) { it.copy(name = name, folderUri = folder?.toString() ?: it.folderUri, lastOpened = System.currentTimeMillis()) }
-        if (rec != null && ResumePolicy.shouldOffer(rec.positionSec, rec.durationSec)) pendingResume = rec.positionSec
+        if (rec != null && ResumePolicy.shouldOffer(rec.positionSec, rec.durationSec)) {
+            pendingResume = rec.positionSec
+            unresumed = rec.positionSec
+        }
         MPVLib.setPropertyDouble("sub-delay", (rec?.offsetMs ?: 0) / 1000.0)
         // Hold playback until subtitle tracks are set up in onFileLoaded.
         MPVLib.setPropertyBoolean("pause", true)
@@ -138,7 +144,7 @@ class PlayerController(
             val siblings = withContext(Dispatchers.IO) { files.siblingSubtitles(name, folderUri) }
             for ((cand, subUri) in siblings) {
                 val local = withContext(Dispatchers.IO) { runCatching { files.cacheSubtitle(subUri, cand.name) }.getOrNull() } ?: continue
-                val cues = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(local.readText(), cand.format) }.getOrDefault(emptyList()) }
+                val cues = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(SubtitleParser.decode(local.readBytes(), cand.language), cand.format) }.getOrDefault(emptyList()) }
                 externalCues[local.absolutePath] = cues
                 val title = cand.language?.let { "${it.uppercase()} · ${cand.format.uppercase()}" } ?: cand.name
                 MPVLib.command("sub-add", local.absolutePath, "auto", title, cand.language ?: "")
@@ -148,6 +154,7 @@ class PlayerController(
             val at = startAt
             if (at != null) {
                 pendingResume = null
+                unresumed = null
                 MPVLib.command("seek", "%.3f".format(java.util.Locale.ROOT, at), "absolute+exact")
             }
             pendingResume?.let { _state.update { s -> s.copy(resumeOffer = it) } }
@@ -253,13 +260,13 @@ class PlayerController(
 
     fun selectAudio(id: Int) = MPVLib.setPropertyInt("aid", id)
 
-    fun setProfileOverride(p: Profile?) {
+    fun chooseProfile(p: Profile) {
         val uri = videoUri ?: return
-        library.upsert(uri.toString()) { it.copy(profileOverride = p?.id) }
         val t = _state.value.tracks.firstOrNull { it.id == _state.value.sid && it.type == "sub" }
-        val profile = LanguageResolver.resolve(p, t?.lang, lastProfile())
-        if (p != null) onProfileUsed(p)
-        _state.update { it.copy(profileOverride = p, profile = profile) }
+        val override = LanguageResolver.overrideFor(p, t?.lang)
+        library.upsert(uri.toString()) { it.copy(profileOverride = override?.id) }
+        onProfileUsed(p)
+        _state.update { it.copy(profileOverride = override, profile = p) }
     }
 
     private fun currentIndex(sid: Int = _state.value.sid): CueIndex? {
@@ -272,7 +279,7 @@ class PlayerController(
 
     fun onIntent(i: PlayerIntent) {
         when (i) {
-            PlayerIntent.CueBack -> cueJump(Flash.Kind.Back) { idx, t -> idx.back(t) }
+            PlayerIntent.CueBack -> cueJump(Flash.Kind.Back, mayRestart = true) { idx, t -> idx.back(t) }
             PlayerIntent.PreviousCue -> cueJump(Flash.Kind.Back) { idx, t -> idx.previous(t) }
             PlayerIntent.NextCue -> cueJump(Flash.Kind.Next) { idx, t -> idx.next(t) }
             PlayerIntent.ToggleControls, PlayerIntent.None -> Unit
@@ -280,15 +287,20 @@ class PlayerController(
         }
     }
 
-    private fun cueJump(kind: Flash.Kind, pick: (CueIndex, Long) -> Cue?) {
+    private fun cueJump(kind: Flash.Kind, mayRestart: Boolean = false, pick: (CueIndex, Long) -> Cue?) {
         val idx = currentIndex()
         val delaySec = MPVLib.getPropertyDouble("sub-delay") ?: 0.0
         val pos = MPVLib.getPropertyDouble("time-pos") ?: _state.value.position
         if (idx == null || idx.size == 0) {
             // No index yet (embedded track still indexing): fall back to mpv (FR-06, FR-07).
-            val arg = when (kind) { Flash.Kind.Next -> "1"; else -> "-1" }
-            MPVLib.command("sub-seek", arg)
-            flash(kind)
+            val arg = when {
+                kind == Flash.Kind.Next -> 1
+                // mpv reports cue times in file time, without sub-delay (measured 2026-12-28).
+                mayRestart -> CueBackPolicy.subSeekArg(pos - delaySec, MPVLib.getPropertyDouble("sub-start"), MPVLib.getPropertyDouble("sub-end"))
+                else -> -1
+            }
+            MPVLib.command("sub-seek", arg.toString())
+            flash(if (arg == 0) Flash.Kind.Restart else kind)
             return
         }
         val t = Math.round((pos - delaySec) * 1000)
@@ -306,11 +318,29 @@ class PlayerController(
         MPVLib.setPropertyBoolean("pause", !_state.value.paused)
     }
 
+    /** Spec 005 FR-01: the phone interrupts. Also holds a video that is still loading, and a popup must not resume it. */
+    fun interrupt() {
+        if (released) return
+        startPaused = true
+        scanPause.onUserPlayToggle()
+        MPVLib.setPropertyBoolean("pause", true)
+        savePosition()
+    }
+
+    fun resumeAfterInterruption() { if (!released) MPVLib.setPropertyBoolean("pause", false) }
+
     fun seekTo(sec: Double) = MPVLib.command("seek", "%.3f".format(java.util.Locale.ROOT, sec), "absolute")
     fun seekBy(sec: Double) = MPVLib.command("seek", sec.toString(), "relative")
     fun setSpeed(s: Double) = MPVLib.setPropertyDouble("speed", s)
 
-    fun acceptResume() { _state.value.resumeOffer?.let { seekTo(it) }; _state.update { it.copy(resumeOffer = null) }; pendingResume = null }
+    fun acceptResume() {
+        val at = _state.value.resumeOffer
+        if (at != null) seekTo(at)
+        // Until mpv reports the new position, the old one must not be saved.
+        _state.update { it.copy(resumeOffer = null, position = at ?: it.position) }
+        pendingResume = null
+        unresumed = null
+    }
     fun dismissResume() { _state.update { it.copy(resumeOffer = null) }; pendingResume = null }
 
     /** FR-09: make the previous or next cue start now. */
@@ -361,9 +391,12 @@ class PlayerController(
         scope.launch {
             val name = files.displayName(uri)
             val format = name.substringAfterLast('.', "srt").lowercase()
-            val local = withContext(Dispatchers.IO) { files.cacheSubtitle(uri, name) }
-            externalCues[local.absolutePath] = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(local.readText(), format) }.getOrDefault(emptyList()) }
             val lang = app.mugi.reader.core.SubtitleFileMatcher.match("${name.substringBefore('.')}.mkv", listOf(name)).firstOrNull()?.language
+            val local = withContext(Dispatchers.IO) {
+                runCatching { files.cacheSubtitle(uri, name) }.onFailure { Log.w(TAG, "cannot read subtitle", it) }.getOrNull()
+            }
+            if (local == null) { flash(Flash.Kind.BadSubtitle); return@launch }
+            externalCues[local.absolutePath] = withContext(Dispatchers.IO) { runCatching { SubtitleParser.parse(SubtitleParser.decode(local.readBytes(), lang), format) }.getOrDefault(emptyList()) }
             MPVLib.command("sub-add", local.absolutePath, "select", name, lang ?: "")
             refreshTracks()
             _state.value.tracks.lastOrNull { it.type == "sub" && it.externalFile == local.absolutePath }?.let { selectSub(it.id) }
@@ -381,7 +414,8 @@ class PlayerController(
         val uri = videoUri ?: return
         val s = _state.value
         if (s.duration <= 0) return
-        val pos = if (s.position >= s.duration - 10) 0.0 else s.position
+        val pos = ResumePolicy.positionToSave(s.position, s.duration, unresumed, offerOpen = pendingResume != null)
+        if (pos != unresumed) unresumed = null
         library.upsert(uri.toString()) { it.copy(positionSec = pos, durationSec = s.duration) }
     }
 
@@ -436,7 +470,15 @@ class PlayerController(
         if (property == "track-list") post { _state.update { it.copy(tracks = Track.parse(value)) } }
     }
     override fun event(eventId: Int, data: MPVNode) {
-        if (eventId == MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED) post { scope.launch { onFileLoaded() } }
+        when (eventId) {
+            MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> post { scope.launch { onFileLoaded() } }
+            MPVLib.MpvEvent.MPV_EVENT_END_FILE -> {
+                // Other reasons (stop, quit) are the app closing the video.
+                if (data["reason"]?.asString() != "error") return
+                val why = data["file_error"]?.asString() ?: "unknown error"
+                post { _state.update { it.copy(error = "mpv could not play it: $why.") } }
+            }
+        }
     }
 
     private fun refreshTracksFromMpvThread() { scope.launch { refreshTracks() } }

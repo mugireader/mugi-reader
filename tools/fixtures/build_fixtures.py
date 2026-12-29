@@ -4,6 +4,7 @@
 - ja-test-dict.zip, ja-test-freq.zip, ja-test-pitch.zip: tiny Yomitan dictionaries (format 3).
 - zh-test-dict.zip: tiny Chinese dictionary, CC-CEDICT style (pinyin readings).
 - cues.mkv: 20 s test video with an embedded Japanese SRT track; cues.zh.srt and cues.en.srt next to it.
+- plain.mp4: the same video and Japanese track as MP4 text, which the app cannot index (ADR-0005).
 
 Zip entries use a fixed timestamp so the bytes are the same on every run.
 Requires ffmpeg on PATH for the video.
@@ -88,6 +89,8 @@ def video():
                     "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-g", "24",
                     "-c:a", "aac", "-c:s", "srt", "-metadata:s:s:0", "language=jpn",
                     "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", mkv], check=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", mkv, "-map", "0", "-c", "copy", "-c:s", "mov_text",
+                    "-metadata:s:s:0", "language=jpn", "-fflags", "+bitexact", os.path.join(OUT, "plain.mp4")], check=True)
     # Second file: an ASS track (Chinese, with override tags) and an SRT track, to test multi-track reading.
     ass = os.path.join(OUT, "multi.zh.ass")
     open(ass, "w", encoding="utf-8").write(ASS_HEADER + "".join(
