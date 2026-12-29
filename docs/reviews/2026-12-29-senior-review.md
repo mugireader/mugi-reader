@@ -33,7 +33,7 @@ Recommended order: fix the bugs below, measure on the phone, build spec 006, dee
 | B-13 | 001 FR-06, FR-07 | While indexing, the left tap never restarts the line. MP4 embedded text is never indexed, so it always relies on `sub-seek`. | Ran, read |
 | B-14 | ADR-0005 | The Matroska reader is meant to skip video but read 74 % of a 181 MB file, because every jump refills a 64 KB buffer. | Ran |
 
-**Status, 2026-12-29:** B-01, B-04, B-07, B-08, B-09, B-10, B-12 and B-14 are fixed on `claude/fix-review-bugs`, each with a JVM test that failed first. The 107 unit tests ran in Gradle with no failures (one skipped: it needs a real MKV). The debug APK builds and the device tests compile; packaging the test APK stopped on a Maven Central rate limit. B-04 keeps the damaged file but does not restore it (005 FR-03). Later, B-03, B-05, B-06, B-11 and B-13 were fixed too, each with a device test that failed first (`ReviewBugsTest`), and all 43 device tests passed on the emulator. Not yet run on the phone. Open: B-02.
+**Status, 2026-12-29:** B-01, B-04, B-07, B-08, B-09, B-10, B-12 and B-14 are fixed on `claude/fix-review-bugs`, each with a JVM test that failed first. The 107 unit tests ran in Gradle with no failures (one skipped: it needs a real MKV). The debug APK builds and the device tests compile; packaging the test APK stopped on a Maven Central rate limit. B-04 keeps the damaged file but does not restore it (005 FR-03). Later, B-03, B-05, B-06, B-11 and B-13 were fixed too, each with a device test that failed first (`ReviewBugsTest`), and all 43 device tests passed on the emulator. B-02 followed as 005 FR-01 (`InterruptionsTest`; 48 device tests pass). Not yet run on the phone.
 
 B-14 measurements, same file, same 60 cues:
 

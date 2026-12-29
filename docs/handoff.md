@@ -4,12 +4,11 @@ State on 2026-12-29, commit at the time of writing: see `git log -1`. Read `CLAU
 
 ## Start here: open work from the 0.3.0 review
 
-Review and evidence: `docs/reviews/2026-12-29-senior-review.md`. Every bug except B-02 is fixed on `claude/fix-review-bugs`, which is stacked on `claude/senior-review`. The fixes for B-03, B-05, B-06, B-11 and B-13 have device tests in `ReviewBugsTest`, which also covers B-01 and B-09.
+Review and evidence: `docs/reviews/2026-12-29-senior-review.md`. Every bug is fixed on `claude/fix-review-bugs`, which is stacked on `claude/senior-review`. The fixes for B-03, B-05, B-06, B-11 and B-13 have device tests in `ReviewBugsTest`, which also covers B-01 and B-09.
 
-1. **Try the fixes on the phone.** They passed on the emulator only. Resume: ignore the offer and watch past 1:00; the new position must replace the old one (no test covers this: the fixture is 20 s long). The minute is a guess (`ResumePolicy.KEEP_UNRESUMED_SEC`), to confirm with the owner.
-2. **B-02, nothing pauses playback.** A new requirement (005 FR-01), so it waits for approval.
-3. **Grill specs 005 and 006 with the owner.** Both are drafts. 005 C-02 (an interface for mpv) would let `PlayerController` be tested on the JVM.
-4. **Check the first CI run.** `.github/workflows/unit-tests.yml` runs `testDebugUnitTest`; it has not run on GitHub yet.
+1. **Try the fixes on the phone.** They passed on the emulator only. Resume: ignore the offer and watch past 1:00; the new position must replace the old one (no test covers this: the fixture is 20 s long). The owner accepted one minute for now (`ResumePolicy.KEEP_UNRESUMED_SEC`). Pausing (005 FR-01): Home, real headphones and a real call.
+2. **Grill specs 005 and 006 with the owner.** Both are drafts, except 005 FR-01 (B-02), approved and built in `player/Interruptions.kt` with `InterruptionsTest`. Picking a subtitle file also leaves the app, so it pauses too. 005 C-02 (an interface for mpv) would let `PlayerController` be tested on the JVM.
+3. **Check the first CI run.** `.github/workflows/unit-tests.yml` runs `testDebugUnitTest`; it has not run on GitHub yet.
 
 Merging: PRs are squash-merged, so after the review PR lands, move the fixes with `git rebase --onto origin/main claude/senior-review claude/fix-review-bugs`.
 
@@ -37,11 +36,11 @@ python3 tools/bundle/fetch_dictionaries.py        # Jitendex + CC-CEDICT, pinned
 python3 tools/bundle/make_samples.py              # sample clips from /mnt/media (optional, owner's machine only)
 export JAVA_HOME="$(mise where java@temurin-21)" ANDROID_HOME="$HOME/Android/Sdk" ANDROID_AVD_HOME="$HOME/.config/.android/avd"
 ./gradlew testDebugUnitTest                        # 107 tests
-./gradlew connectedDebugAndroidTest                # 43 tests, emulator mugi-test must be booted
+./gradlew connectedDebugAndroidTest                # 48 tests, emulator mugi-test must be booted
 ./gradlew assembleRelease                          # app/build/outputs/apk/release/app-release.apk
 ```
 
-Last green runs, both on 2026-12-28 with every fix above: 107 unit tests (one skipped: it needs a real MKV) and 43 device tests on the emulator (including the real Jitendex and CC-CEDICT tests). Builds that ship to the owner are copied to `~/Dev/milk/dist/` (outside the repo). The latest is `mugi-reader-0.2.0-arm64.apk`.
+Last green runs, both on 2026-12-28 with every fix above: 107 unit tests (one skipped: it needs a real MKV) and 48 device tests on the emulator (including the real Jitendex and CC-CEDICT tests). Builds that ship to the owner are copied to `~/Dev/milk/dist/` (outside the repo). The latest is `mugi-reader-0.2.0-arm64.apk`.
 
 Gotchas:
 
