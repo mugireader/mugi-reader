@@ -52,4 +52,20 @@ Dialogue: 0,1:02:03.00,1:02:04.00,Default,,0,0,0,,{\p1}m 0 0 l 1 1{\p0}
         val srt = "1\n00:00:01,000 --> 00:00:02,000\n2020\n\n2\n00:00:03,000 --> 00:00:04,000\n二\n"
         assertEquals(listOf(Cue(1000, 2000, "2020"), Cue(3000, 4000, "二")), SubtitleParser.parse(srt, "srt"))
     }
+
+    @Test fun `FR-03 decodes the encodings subtitle files come in`() {
+        val zh = "我们走吧，去学校"
+        val ja = "今日は学校に行く"
+        assertEquals(zh, SubtitleParser.decode(zh.toByteArray()))
+        assertEquals(zh, SubtitleParser.decode(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + zh.toByteArray(Charsets.UTF_16LE)).removePrefix("\uFEFF"))
+        assertEquals(zh, SubtitleParser.decode(byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + zh.toByteArray(Charsets.UTF_16BE)).removePrefix("\uFEFF"))
+        assertEquals(zh, SubtitleParser.decode(zh.toByteArray(charset("GB18030"))))
+        assertEquals(ja, SubtitleParser.decode(ja.toByteArray(charset("Shift_JIS"))))
+        assertEquals("我們走吧", SubtitleParser.decode("我們走吧".toByteArray(charset("Big5")), "cht"))
+    }
+
+    @Test fun `FR-03 one bad byte does not change the encoding of a utf-8 file`() {
+        val text = "今日は学校に行く。".repeat(20)
+        assertEquals(text + "\uFFFD", SubtitleParser.decode(text.toByteArray() + 0xFF.toByte()))
+    }
 }

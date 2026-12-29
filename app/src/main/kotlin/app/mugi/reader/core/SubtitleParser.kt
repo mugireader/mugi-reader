@@ -5,6 +5,31 @@ object SubtitleParser {
     private val srtTime = Regex("""(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})""")
     private val vttTime = Regex("""(?:(\d{1,2}):)?(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})\.(\d{3})""")
 
+    private val traditional = setOf("cht", "tc")
+
+    /**
+     * Text of a subtitle file: UTF-8, UTF-16 with a byte order mark, or the usual older encoding of its [language].
+     * Without a language, a file that reads as Shift JIS with kana in it is Japanese, and anything else GB18030.
+     */
+    fun decode(bytes: ByteArray, language: String? = null): String {
+        if (bytes.size >= 2) {
+            if (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+            if (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        }
+        val utf8 = bytes.decodeToString()
+        if (mostlyValid(utf8)) return utf8
+        val sjis = String(bytes, charset("Shift_JIS"))
+        return when {
+            LanguageResolver.profileFor(language) == Profile.Japanese -> sjis
+            language in traditional -> String(bytes, charset("Big5"))
+            language == null && mostlyValid(sjis) && sjis.any { it in '\u3040'..'\u30FF' } -> sjis
+            else -> String(bytes, charset("GB18030"))
+        }
+    }
+
+    /** A few damaged bytes do not make it another encoding. */
+    private fun mostlyValid(s: String) = s.count { it == '\uFFFD' } * 50 <= s.length
+
     fun parse(content: String, format: String): List<Cue> {
         val text = content.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
         return when (format.lowercase()) {
