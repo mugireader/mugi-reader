@@ -75,7 +75,7 @@ Checked in their repositories, not installed.
 | [Fushi](https://github.com/hajisensai/Fushi) | yes, libmpv, Android and desktop | both | yes, plus its own review | 2026-12-28 |
 | [Chimahon](https://github.com/Chimahon/chimahon) | yes, mpv | both, with on-device OCR | yes | 2026-12-28 |
 | [Mizune](https://github.com/finchett/Mizune) | yes, Japanese only | no | yes, with line audio | 2026-12-29 |
-| [Yukijisho](https://github.com/TougeFighter/Yukijisho) | yes, Mandarin support | not checked | yes | 2026-12-26 |
+| [Yukijisho](https://github.com/TougeFighter/Yukijisho) | yes, Mandarin support | both, manga through Mokuro | yes | 2026-12-26 |
 
 `research-existing-solutions.md` concluded that no app combines mpv with Hoshi's engine. Chimahon does (mpv, hoshidicts), so that conclusion is out of date.
 
