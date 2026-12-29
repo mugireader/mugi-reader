@@ -1,6 +1,6 @@
 # 005 Playback trust
 
-Status: **draft**, not approved. Written 2026-12-29 from a code review (`../../reviews/2026-12-29-senior-review.md`). No design or code starts until the owner approves it.
+Status: **draft**; only FR-01 is approved (owner, 2026-12-28). Written 2026-12-29 from a code review (`../../reviews/2026-12-29-senior-review.md`). No design or code starts for the rest until the owner approves it.
 
 ## Context
 
@@ -31,7 +31,7 @@ Spec 001 built the player. Four things a daily player must do are not covered by
 
 | ID | Blocks | Question |
 | --- | --- | --- |
-| OQ-01 | FR-01 | Should audio keep playing in the background as an option (listening practice)? Recommended: no for now. |
+| OQ-01 | FR-01 | Should audio keep playing in the background as an option (listening practice)? No for now (default, confirm). |
 | OQ-02 | FR-04 | Start the next episode after a countdown, or wait for a tap? Recommended: wait for a tap. |
 | OQ-03 | FR-05 | A release key that differs from today's debug key forces an uninstall, which deletes app data. Should FR-05 be a must before the key changes? Recommended: yes. |
 
@@ -53,3 +53,4 @@ Picture-in-picture, casting, network sources, media notifications.
 ## Changelog
 
 - 2026-12-29: first draft.
+- 2026-12-28 (clock of the owner's machine, after the draft): FR-01 approved.

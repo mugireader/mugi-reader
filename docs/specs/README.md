@@ -24,7 +24,7 @@ Each feature lives in `docs/specs/NNN-short-name/` and moves through three files
 | 002 | [Compact dictionary style (Zhongwen look, tone colors)](002-compact-dictionary-style/requirements.md) | requirements, [design](002-compact-dictionary-style/design.md) and [plan](002-compact-dictionary-style/plan.md) approved by delegation 2026-12-27; built, 86 unit and 35 device tests green. Not yet seen on the owner's phone. |
 | 003 | EPUB reader (like Hoshi Reader) | planned, see `../roadmap.md` |
 | 004 | Manga reader (like Tachiyomi/Mihon) | planned, see `../roadmap.md` |
-| 005 | [Playback trust](005-playback-trust/requirements.md) | requirements, draft, not approved |
+| 005 | [Playback trust](005-playback-trust/requirements.md) | requirements, draft; only FR-01 approved 2026-12-28, built, 5 device tests green on the emulator |
 | 006 | [Replay the lines you looked up](006-replay-looked-up-lines/requirements.md) | requirements, draft, not approved |
 
 Dropped or deferred items are recorded with a date in the changelog of the spec that owns them.
